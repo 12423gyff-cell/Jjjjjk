@@ -164,10 +164,10 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     private val prayerAudioManager = PrayerAudioManager.getInstance(application)
     val currentPlayingAudio: StateFlow<PlayingAudioInfo?> = prayerAudioManager.playingAudioInfo
 
-    private val _autoTurkishAdhanEnabled = MutableStateFlow(prefs.getBoolean("auto_turkish_adhan_enabled", true))
+    private val _autoTurkishAdhanEnabled = MutableStateFlow(prefs.getBoolean("auto_turkish_adhan_enabled", false))
     val autoTurkishAdhanEnabled: StateFlow<Boolean> = _autoTurkishAdhanEnabled.asStateFlow()
 
-    private val _autoIqamahEnabled = MutableStateFlow(prefs.getBoolean("auto_iqamah_enabled", true))
+    private val _autoIqamahEnabled = MutableStateFlow(prefs.getBoolean("auto_iqamah_enabled", false))
     val autoIqamahEnabled: StateFlow<Boolean> = _autoIqamahEnabled.asStateFlow()
 
     private var lastTriggeredAdhanKey: String? = prefs.getString("last_triggered_adhan_key", null)
@@ -201,10 +201,10 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         if (!prefs.contains("auto_turkish_adhan_enabled")) {
-            prefs.edit().putBoolean("auto_turkish_adhan_enabled", true).apply()
+            prefs.edit().putBoolean("auto_turkish_adhan_enabled", false).apply()
         }
         if (!prefs.contains("auto_iqamah_enabled")) {
-            prefs.edit().putBoolean("auto_iqamah_enabled", true).apply()
+            prefs.edit().putBoolean("auto_iqamah_enabled", false).apply()
         }
         loadTimings()
         startTicker()

@@ -40,10 +40,10 @@ class SettingsManager(context: Context) {
     private val _appAccentColorIndex = MutableStateFlow(prefs.getInt("app_accent_color_index", 0)) // 0=Gold, 1=Dark Blue, 2=Light Blue, 3=Red, 4=Green, 5=Gray
     val appAccentColorIndex: StateFlow<Int> = _appAccentColorIndex.asStateFlow()
 
-    private val _autoTurkishAdhanEnabled = MutableStateFlow(prefs.getBoolean("auto_turkish_adhan_enabled", true))
+    private val _autoTurkishAdhanEnabled = MutableStateFlow(prefs.getBoolean("auto_turkish_adhan_enabled", false))
     val autoTurkishAdhanEnabled: StateFlow<Boolean> = _autoTurkishAdhanEnabled.asStateFlow()
 
-    private val _autoIqamahEnabled = MutableStateFlow(prefs.getBoolean("auto_iqamah_enabled", true))
+    private val _autoIqamahEnabled = MutableStateFlow(prefs.getBoolean("auto_iqamah_enabled", false))
     val autoIqamahEnabled: StateFlow<Boolean> = _autoIqamahEnabled.asStateFlow()
 
     /**

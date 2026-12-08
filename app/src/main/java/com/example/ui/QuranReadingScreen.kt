@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -54,12 +55,14 @@ fun QuranReadingScreen(
         }
     }
 
-    // Colors according to the specified design system
-    val primaryColor = Color(0xFF1A3140) // Blue Whale
-    val secondaryColor = MaterialTheme.colorScheme.secondary // Dynamic secondary accent color
-    val surfaceColor = Color(0xFFFFF3E5) // Milk (Perfect for Mushaf paper!)
-    val textColor = Color(0xFF1E2A38) // Deep readable charcoal
-    
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val topBarBg = if (isDark) Color(0xFF131B24) else Color(0xFFF6F1E6)
+    val topBarContent = if (isDark) Color(0xFFE6D2A2) else Color(0xFF1A1A1A)
+    val cardBgColor = if (isDark) Color(0xFF161E27).copy(alpha = 0.90f) else Color(0xFFF7F3EA).copy(alpha = 0.92f)
+    val cardBorderColor = if (isDark) Color(0xFFC5A870).copy(alpha = 0.50f) else Color(0xFFD2BE96).copy(alpha = 0.70f)
+    val textColor = if (isDark) Color.White else Color(0xFF141414)
+    val accentGold = if (isDark) Color(0xFFD6BA7B) else Color(0xFF7A5C2E)
+
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -69,7 +72,7 @@ fun QuranReadingScreen(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = com.example.ui.theme.QuranFontFamily,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = topBarContent
                         )
                     )
                 },
@@ -78,7 +81,7 @@ fun QuranReadingScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "رجوع",
-                            tint = Color.White
+                            tint = topBarContent
                         )
                     }
                 },
@@ -90,7 +93,7 @@ fun QuranReadingScreen(
                         Icon(
                             imageVector = Icons.Default.ContentCopy,
                             contentDescription = "نسخ",
-                            tint = Color.White
+                            tint = topBarContent
                         )
                     }
                     IconButton(onClick = {
@@ -103,91 +106,79 @@ fun QuranReadingScreen(
                         Icon(
                             imageVector = Icons.Default.Share,
                             contentDescription = "مشاركة",
-                            tint = Color.White
+                            tint = topBarContent
                         )
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = primaryColor,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    containerColor = topBarBg.copy(alpha = 0.92f),
+                    titleContentColor = topBarContent,
+                    navigationIconContentColor = topBarContent
                 )
             )
         },
-        containerColor = primaryColor
+        containerColor = Color.Transparent
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(primaryColor, Color(0xFF0F1B24))
-                    )
-                )
         ) {
             // Text size controls bar
             Surface(
-                color = Color.Black.copy(alpha = 0.2f),
+                color = topBarBg.copy(alpha = 0.80f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "حجم الخط",
-                        color = Color(0xFFF3CA6C),
-                        style = MaterialTheme.typography.bodyMedium
+                        color = accentGold,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
                             onClick = { if (fontSize > 20f) fontSize -= 2f },
                             modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(Icons.Default.Remove, contentDescription = "تصغير", tint = Color.White)
+                            Icon(Icons.Default.Remove, contentDescription = "تصغير", tint = topBarContent)
                         }
                         Text(
-                            text = "${fontSize.toInt()}",
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodyLarge,
+                            text = convertToArabicNumerals("${fontSize.toInt()}"),
+                            color = topBarContent,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
                             modifier = Modifier.padding(horizontal = 12.dp)
                         )
                         IconButton(
                             onClick = { if (fontSize < 44f) fontSize += 2f },
                             modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = "تكبير", tint = Color.White)
+                            Icon(Icons.Default.Add, contentDescription = "تكبير", tint = topBarContent)
                         }
                     }
                 }
             }
 
-            // Mushaf Container
-            Box(
+            // Mushaf Card Container matching the v2 Quran card aesthetic
+            Card(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(surfaceColor)
-                    .border(
-                        BorderStroke(4.dp, secondaryColor.copy(alpha = 0.7f)),
-                        RoundedCornerShape(24.dp)
-                    )
-                    .padding(4.dp)
-                    .border(
-                        BorderStroke(1.dp, primaryColor.copy(alpha = 0.2f)),
-                        RoundedCornerShape(20.dp)
-                    )
+                    .padding(16.dp),
+                shape = RoundedCornerShape(30.dp),
+                colors = CardDefaults.cardColors(containerColor = cardBgColor),
+                border = BorderStroke(1.3.dp, cardBorderColor),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(scrollState)
-                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                        .padding(horizontal = 20.dp, vertical = 26.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     val subtitle = when {
@@ -204,14 +195,13 @@ fun QuranReadingScreen(
                         else -> null
                     }
 
-                    // Surah Banner with authentic frame & Quranic calligraphy
+                    // Surah Banner with v2 Light/Dark ornate frame & Quranic calligraphy
                     QuranSurahBanner(
                         title = title,
                         subtitle = subtitle,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        modifier = Modifier.padding(bottom = 10.dp)
                     )
 
-                    // Basmalah in Quranic font
                     val isFullSurah = title.contains("الملك") || 
                                       title.contains("السجدة") || 
                                       title.contains("الإخلاص") || 
@@ -220,10 +210,9 @@ fun QuranReadingScreen(
                                       title.contains("سورة")
 
                     if (isFullSurah) {
-                        QuranBasmalah(modifier = Modifier.padding(bottom = 16.dp))
+                        QuranBasmalah(modifier = Modifier.padding(bottom = 14.dp))
                     }
 
-                    // Quran Text with Serifs, centered, comfortable layout with premium verse stickers
                     QuranicTextRenderer(
                         text = quranText,
                         fontSize = fontSize,
@@ -231,15 +220,22 @@ fun QuranReadingScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(modifier = Modifier.height(48.dp))
+                    Spacer(modifier = Modifier.height(36.dp))
                     
-                    // Footer Decorative Symbol
-                    Text(
-                        text = "۩ ۩ ۩",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = primaryColor.copy(alpha = 0.4f),
-                        textAlign = TextAlign.Center
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "ـ ✧ صدق الله العظيم ✧ ـ",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = com.example.ui.theme.QuranFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = accentGold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }

@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -41,20 +42,23 @@ fun convertToArabicNumerals(text: String): String {
 
 /**
  * Renders Quranic verses with authentic Madinah Mushaf typography,
- * placing an authentic Islamic 8-point golden rosette around every ayah number.
+ * placing the v2 ornate gold medallion (ic_ayah_frame.png) around every ayah number.
  */
 @Composable
 fun QuranicTextRenderer(
     text: String,
     modifier: Modifier = Modifier,
     baseColor: Color = MaterialTheme.colorScheme.onSurface,
-    fontSize: Float = 26f,
-    lineHeightScale: Float = 1.9f,
+    fontSize: Float = 27f,
+    lineHeightScale: Float = 1.85f,
     fontFamily: FontFamily = QuranFontFamily,
     fontWeight: FontWeight = FontWeight.Normal,
     maxLines: Int = Int.MAX_VALUE,
     overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val numberColor = if (isDark) Color(0xFFD6BA7B) else Color(0xFF7A5C2E)
+
     // Matches ﴿number﴾, [number], or (number) inside Quranic texts supporting both Western and Arabic-Indic digits
     val regex = Regex("[﴿\\(\\[]\\s*([0-9٠-٩]+)\\s*[﴾\\)\\]]")
     val matches = remember(text) { regex.findAll(text).toList() }
@@ -77,15 +81,14 @@ fun QuranicTextRenderer(
         return
     }
 
-    val inlineContent = remember(text, fontSize) { mutableMapOf<String, InlineTextContent>() }
-    val annotatedString = remember(text, fontSize) {
+    val inlineContent = remember(text, fontSize, isDark) { mutableMapOf<String, InlineTextContent>() }
+    val annotatedString = remember(text, fontSize, isDark) {
         buildAnnotatedString {
             var lastIndex = 0
             matches.forEachIndexed { index, match ->
                 val start = match.range.first
                 val end = match.range.last + 1
 
-                // Append text before the match
                 if (start > lastIndex) {
                     append(text.substring(lastIndex, start))
                 }
@@ -94,38 +97,33 @@ fun QuranicTextRenderer(
                 val arabicNumber = convertToArabicNumerals(rawNumber)
                 val inlineKey = "ayah_${index}_${rawNumber}"
 
-                // Append inline content placeholder with delicate surrounding space
                 append(" ")
                 appendInlineContent(inlineKey, arabicNumber)
                 append(" ")
 
-                // Authentic Madinah Mushaf 8-point Ayah Rosette
                 inlineContent[inlineKey] = InlineTextContent(
                     Placeholder(
-                        width = (fontSize * 1.15f).sp,
-                        height = (fontSize * 1.15f).sp,
+                        width = (fontSize * 1.24f).sp,
+                        height = (fontSize * 1.24f).sp,
                         placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
                     )
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(0.5.dp),
+                        modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.ic_quran_ayah_rosette),
+                            painter = painterResource(id = R.drawable.ic_ayah_frame),
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize()
                         )
                         Text(
                             text = arabicNumber,
-                            fontSize = (fontSize * 0.38f).sp,
+                            fontSize = (fontSize * 0.40f).sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFD4AF37),
+                            color = numberColor,
                             textAlign = TextAlign.Center,
-                            fontFamily = QuranFontFamily,
-                            modifier = Modifier.padding(bottom = 0.5.dp)
+                            fontFamily = QuranFontFamily
                         )
                     }
                 }
@@ -133,7 +131,6 @@ fun QuranicTextRenderer(
                 lastIndex = end
             }
 
-            // Append remaining text
             if (lastIndex < text.length) {
                 append(text.substring(lastIndex))
             }

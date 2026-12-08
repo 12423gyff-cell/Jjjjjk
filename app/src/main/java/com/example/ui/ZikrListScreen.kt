@@ -668,23 +668,35 @@ fun ZikrLuxuryCard(
     val view = LocalView.current
     val isDarkCard = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
+    // Exact Light & Dark card container colors and gold borders matching the v2 previews
+    val cardBgColor = if (isDarkCard) {
+        if (isCompleted) Color(0xFF151C25).copy(alpha = 0.78f) else Color(0xFF161E27).copy(alpha = 0.86f)
+    } else {
+        if (isCompleted) Color(0xFFF3EFE6).copy(alpha = 0.82f) else Color(0xFFF7F3EA).copy(alpha = 0.88f)
+    }
+    val cardBorderColor = if (isDarkCard) {
+        Color(0xFFC5A870).copy(alpha = if (isCompleted) 0.28f else 0.48f)
+    } else {
+        Color(0xFFD2BE96).copy(alpha = if (isCompleted) 0.40f else 0.65f)
+    }
+    val mainTextColor = if (isDarkCard) {
+        if (isCompleted) Color.White.copy(alpha = 0.72f) else Color.White
+    } else {
+        if (isCompleted) Color(0xFF141414).copy(alpha = 0.68f) else Color(0xFF141414)
+    }
+    val topIconTint = if (isDarkCard) Color(0xFFB4BDC7) else Color(0xFF5D6268)
+    val pillBgColor = if (isDarkCard) Color(0xFF232B34).copy(alpha = 0.90f) else Color(0xFFF2ECE0).copy(alpha = 0.95f)
+    val pillBorderColor = if (isDarkCard) Color(0xFFC5A870).copy(alpha = 0.65f) else Color(0xFFC6AE7E).copy(alpha = 0.75f)
+    val pillTextColor = if (isDarkCard) Color(0xFFE6D2A2) else Color(0xFF4A3B22)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("zikr_card_${zikr.id}"),
-        shape = RoundedCornerShape(32.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isCompleted) 
-                MaterialTheme.colorScheme.surface.copy(alpha = if (isDarkCard) 0.85f else 0.78f)
-            else 
-                if (isDarkCard) MaterialTheme.colorScheme.surface.copy(alpha = 0.92f) else Color(0xFFFFFDF8).copy(alpha = 0.88f)
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp, 
-            if (isCompleted) MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f) 
-            else MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isCompleted) 0.dp else 8.dp)
+        shape = RoundedCornerShape(30.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBgColor),
+        border = BorderStroke(1.2.dp, cardBorderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isCompleted) 0.dp else 6.dp)
     ) {
         Column(
             modifier = Modifier
@@ -695,11 +707,11 @@ fun ZikrLuxuryCard(
                         view.playSoundEffect(android.view.SoundEffectConstants.CLICK)
                     }
                 }
-                .padding(horizontal = 24.dp, vertical = 28.dp)
+                .padding(horizontal = 20.dp, vertical = 22.dp)
                 .animateContentSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Actions/Info Row
+            // Top Header Row: Oval index pill on the right (RTL start), Copy / Share / Favorite icons on the left (RTL end)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -708,17 +720,20 @@ fun ZikrLuxuryCard(
                 if (itemIndex > 0 && totalItems > 0) {
                     val indexText = "${convertToArabicNumerals(itemIndex.toString())} من ${convertToArabicNumerals(totalItems.toString())}"
                     Surface(
-                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(12.dp)
+                        color = pillBgColor,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.2.dp, pillBorderColor),
+                        shadowElevation = 2.dp
                     ) {
                         Text(
                             text = indexText,
-                            style = MaterialTheme.typography.labelMedium.copy(
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = BushraFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
+                                fontSize = 15.sp
                             ),
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            color = pillTextColor,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                         )
                     }
                 } else {
@@ -726,45 +741,121 @@ fun ZikrLuxuryCard(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
                     val context = androidx.compose.ui.platform.LocalContext.current
-                    IconButton(onClick = {
-                        clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(zikr.text))
-                        android.widget.Toast.makeText(context, "تم النسخ", android.widget.Toast.LENGTH_SHORT).show()
-                    }) {
+                    val exportScope = rememberCoroutineScope()
+                    var isExportingPng by remember { mutableStateOf(false) }
+
+                    IconButton(
+                        onClick = {
+                            val richText = formatZikrForCopyAndShare(zikr, categoryTitle)
+                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(richText))
+                            android.widget.Toast.makeText(
+                                context,
+                                "تم نسخ الذكر مع عنوان الباب والحديث والتخريج",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("zikr_copy_${zikr.id}")
+                    ) {
                         Icon(
                             imageVector = Icons.Default.ContentCopy,
-                            contentDescription = "نسخ",
-                            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                            contentDescription = "نسخ الذكر مع الحديث",
+                            tint = topIconTint,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
-                    IconButton(onClick = {
-                        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(android.content.Intent.EXTRA_TEXT, zikr.text)
+
+                    IconButton(
+                        enabled = !isExportingPng,
+                        onClick = {
+                            isExportingPng = true
+                            exportScope.launch {
+                                val result = ZikrCardImageExporter.exportAndSaveToDownloads(
+                                    context = context,
+                                    zikr = zikr,
+                                    categoryTitle = categoryTitle,
+                                    isDark = isDarkCard
+                                )
+                                isExportingPng = false
+                                result.onSuccess {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "تم حفظ صورة الذكر (PNG) في المعرض ومجلد التنزيلات",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }.onFailure { err ->
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "تعذر حفظ الصورة: ${err.localizedMessage ?: "خطأ غير متوقع"}",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("zikr_download_png_${zikr.id}")
+                    ) {
+                        if (isExportingPng) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = "تحميل صورة الذكر بصيغة PNG",
+                                tint = topIconTint,
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
-                        context.startActivity(android.content.Intent.createChooser(intent, "مشاركة الذكر"))
-                    }) {
+                    }
+
+                    IconButton(
+                        onClick = {
+                            val richText = formatZikrForCopyAndShare(zikr, categoryTitle)
+                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, richText)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(intent, "مشاركة الذكر"))
+                        },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("zikr_share_${zikr.id}")
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Share,
                             contentDescription = "مشاركة",
-                            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                            tint = topIconTint,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
-                    IconButton(onClick = onFavoriteToggle) {
+
+                    IconButton(
+                        onClick = onFavoriteToggle,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("zikr_favorite_${zikr.id}")
+                    ) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "حفظ",
-                            tint = if (isFavorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                            tint = if (isFavorite) MaterialTheme.colorScheme.secondary else topIconTint,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             val formattedZekrText = remember(zikr.text) { formatQuranicText(zikr.text ?: "") }
             val isQuran = zikr.isQuran
@@ -773,7 +864,6 @@ fun ZikrLuxuryCard(
 
             if (isQuran) {
                 if (isTripleMuawwidhat) {
-                    // Render the 3 short Surahs individually with individual ornate banners and basmalahs!
                     val ikhlasText = "قُلْ هُوَ اللَّهُ أَحَدٌ ﴿١﴾ اللَّهُ الصَّمَدُ ﴿٢﴾ لَمْ يَلِدْ وَلَمْ يُولَدْ ﴿٣﴾ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ ﴿٤﴾"
                     val falaqText = "قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ﴿١﴾ مِن شَرِّ مَا خَلَقَ ﴿٢﴾ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ﴿٣﴾ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ﴿٤﴾ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ ﴿٥﴾"
                     val nasText = "قُلْ أَعُوذُ بِرَبِّ النَّاسِ ﴿١﴾ مَلِكِ النَّاسِ ﴿٢﴾ إِلَهِ النَّاسِ ﴿٣﴾ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ﴿٤﴾ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ﴿٥﴾ مِنَ الْجِنَّةِ وَالنَّاسِ ﴿٦﴾"
@@ -788,9 +878,9 @@ fun ZikrLuxuryCard(
                     QuranBasmalah(modifier = Modifier.padding(bottom = 4.dp))
                     QuranicTextRenderer(
                         text = ikhlasText,
-                        fontSize = 28f * textSizeMultiplier,
-                        baseColor = if (isCompleted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f) else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                        fontSize = 27f * textSizeMultiplier,
+                        baseColor = mainTextColor,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -805,9 +895,9 @@ fun ZikrLuxuryCard(
                     QuranBasmalah(modifier = Modifier.padding(bottom = 4.dp))
                     QuranicTextRenderer(
                         text = falaqText,
-                        fontSize = 28f * textSizeMultiplier,
-                        baseColor = if (isCompleted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f) else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                        fontSize = 27f * textSizeMultiplier,
+                        baseColor = mainTextColor,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -822,9 +912,9 @@ fun ZikrLuxuryCard(
                     QuranBasmalah(modifier = Modifier.padding(bottom = 4.dp))
                     QuranicTextRenderer(
                         text = nasText,
-                        fontSize = 28f * textSizeMultiplier,
-                        baseColor = if (isCompleted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f) else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                        fontSize = 27f * textSizeMultiplier,
+                        baseColor = mainTextColor,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                     )
                 } else {
                     val surahTitle = zikr.surahName ?: "آيَةٌ قُرْآنِيَّةٌ كَرِيمَةٌ"
@@ -833,7 +923,7 @@ fun ZikrLuxuryCard(
                     QuranSurahBanner(
                         title = surahTitle,
                         subtitle = surahSubtitle,
-                        modifier = Modifier.padding(bottom = 8.dp),
+                        modifier = Modifier.padding(bottom = 6.dp),
                         onClick = { onQuranClick(surahTitle, formattedZekrText) }
                     )
 
@@ -851,9 +941,9 @@ fun ZikrLuxuryCard(
 
                     QuranicTextRenderer(
                         text = formattedZekrText,
-                        fontSize = 28f * textSizeMultiplier,
-                        baseColor = if (isCompleted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f) else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                        fontSize = 27f * textSizeMultiplier,
+                        baseColor = mainTextColor,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                     )
                 }
             } else {
@@ -866,11 +956,10 @@ fun ZikrLuxuryCard(
                 }
 
                 // Show Hadith narrative / context card ABOVE the Dhikr text
-                // exactly fulfilling the user request: "وضع هذه الميزة فوق كل ذكر"
                 if (!zikr.hadithContext.isNullOrBlank()) {
                     HadithContextCard(
                         contextText = zikr.hadithContext,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(bottom = 16.dp)
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)
                     )
                 }
 
@@ -878,151 +967,188 @@ fun ZikrLuxuryCard(
                     text = formattedZekrText,
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontFamily = HadithFontFamily,
+                        fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
-                        fontSize = MaterialTheme.typography.headlineMedium.fontSize,
-                        lineHeight = MaterialTheme.typography.headlineMedium.lineHeight
+                        fontSize = (27f * textSizeMultiplier).sp,
+                        lineHeight = (46f * textSizeMultiplier).sp
                     ),
-                    color = if (isCompleted) 
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f) 
-                    else 
-                        MaterialTheme.colorScheme.onSurface
+                    color = mainTextColor,
+                    modifier = Modifier.padding(horizontal = 6.dp)
                 )
             }
 
             // For Quranic verses, show Hadith virtue / context card below the Quranic text
             if (isQuran && !zikr.hadithContext.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 HadithContextCard(
                     contextText = zikr.hadithContext,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
             // Show Hadith Source Citation & Verification Grading Badge
             if (!zikr.hadithSource.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 HadithSourceCard(
                     sourceText = zikr.hadithSource,
                     grading = zikr.hadithGrading,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
             if (!zikr.instructions.isNullOrBlank() && zikr.instructions != zikr.hadithContext && zikr.instructions != zikr.hadithSource) {
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Surface(
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(12.dp)
+                    color = pillBgColor,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, pillBorderColor.copy(alpha = 0.5f))
                 ) {
                     Text(
                         text = zikr.instructions,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = BushraFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = pillTextColor,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // Clean Counter & Reset Row (Pure tactile counter, NO audio controls)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
+            // Narrator / Source Short Tag + Tactile Counter Button (btn_counter) + Reset Button (btn_reset)
+            val narratorTag = remember(zikr.hadithSource, zikr.hadithGrading) {
+                extractShortNarratorBadge(zikr.hadithSource, zikr.hadithGrading)
+            }
+            val counterRes = if (isDarkCard) R.drawable.btn_counter_dark else R.drawable.btn_counter_light
+            val resetRes = if (isDarkCard) R.drawable.btn_reset_dark else R.drawable.btn_reset_light
+            val counterNumberColor = if (isDarkCard) Color(0xFFDFC082) else Color(0xFF7A5C2E)
+            val counterArcColor = if (isDarkCard) Color(0xFFD6B46C) else Color(0xFFC29B53)
+            val narratorBgColor = if (isDarkCard) Color(0xFF3A3426).copy(alpha = 0.88f) else Color(0xFFEDE4D1).copy(alpha = 0.94f)
+            val narratorBorderColor = if (isDarkCard) Color(0xFFC5A870).copy(alpha = 0.55f) else Color(0xFFC8B282).copy(alpha = 0.65f)
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // Reset Button
-                IconButton(
-                    onClick = {
-                        currentCount = 0
-                        onProgressUpdate(0)
-                    }, 
-                    enabled = currentCount > 0,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(
-                            if (currentCount > 0) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent,
-                            CircleShape
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "إعادة التعيين",
-                        tint = if (currentCount > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                // Interactive Main Counter
-                Box(
-                    modifier = Modifier.size(92.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (zikr.count > 0) {
-                        val progress by animateFloatAsState(
-                            targetValue = if (zikr.count > 0) currentCount.toFloat() / zikr.count.toFloat() else 1f,
-                            label = "progress"
-                        )
-                        CircularProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.secondary,
-                            trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f),
-                            strokeWidth = 6.dp,
-                            strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+                // Short Narrator Badge perched directly above the Counter Square
+                if (!narratorTag.isNullOrBlank()) {
+                    Surface(
+                        color = narratorBgColor,
+                        shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+                        border = BorderStroke(1.dp, narratorBorderColor)
+                    ) {
+                        Text(
+                            text = narratorTag,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = BushraFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            ),
+                            color = counterNumberColor,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
 
+                // Counter Square centered + Reset Square positioned to its side
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Main Counter Square (btn_counter_light / btn_counter_dark)
                     Box(
                         modifier = Modifier
-                            .size(74.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isCompleted) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)
-                                else MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)
-                            )
-                            .border(1.5.dp, if (isCompleted) Color.Transparent else MaterialTheme.colorScheme.secondary, CircleShape),
+                            .size(104.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable(enabled = !isCompleted) {
+                                if (currentCount < zikr.count) {
+                                    currentCount++
+                                    onProgressUpdate(currentCount)
+                                    view.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
-                        AnimatedContent(targetState = currentCount, label = "counter") { count ->
+                        Image(
+                            painter = painterResource(id = counterRes),
+                            contentDescription = "عداد الذكر",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+
+                        // Golden progress arc sweeping around the inner circular track
+                        val targetProgress = when {
+                            zikr.count <= 0 -> 1f
+                            currentCount == 0 -> 0.25f // Subtle golden arc accent on initial state matching preview
+                            else -> (currentCount.toFloat() / zikr.count.toFloat()).coerceIn(0f, 1f)
+                        }
+                        val animatedProgress by animateFloatAsState(
+                            targetValue = targetProgress,
+                            label = "counter_arc_progress"
+                        )
+
+                        CircularProgressIndicator(
+                            progress = { animatedProgress },
+                            modifier = Modifier.size(66.dp),
+                            color = counterArcColor,
+                            trackColor = Color.Transparent,
+                            strokeWidth = 3.5.dp,
+                            strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+
+                        AnimatedContent(targetState = currentCount, label = "counter_value") { count ->
                             if (count >= zikr.count && zikr.count > 0) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = "تم",
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(38.dp)
+                                    tint = counterNumberColor,
+                                    modifier = Modifier.size(34.dp)
                                 )
                             } else {
                                 val remaining = if (zikr.count > 0) zikr.count - count else 1
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = convertToArabicNumerals("$remaining"),
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 24.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (zikr.count > 1) {
-                                        Text(
-                                            text = "من ${convertToArabicNumerals("${zikr.count}")}",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 11.sp
-                                            ),
-                                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = convertToArabicNumerals("$remaining"),
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontFamily = QuranFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 30.sp
+                                    ),
+                                    color = counterNumberColor,
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
                     }
+
+                    // Reset Button Square (btn_reset_light / btn_reset_dark) aligned to the side of the counter
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 22.dp)
+                            .size(50.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                if (currentCount > 0) {
+                                    currentCount = 0
+                                    onProgressUpdate(0)
+                                    view.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = resetRes),
+                            contentDescription = "إعادة التعيين",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                            alpha = if (currentCount > 0) 1f else 0.78f
+                        )
+                    }
                 }
-                
-                // Empty balancing box for symmetrical aesthetic centering
-                Box(modifier = Modifier.size(44.dp))
             }
         }
     }

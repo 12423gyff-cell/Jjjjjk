@@ -33,8 +33,8 @@ object PrayerAlarmScheduler {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val prefs = context.getSharedPreferences("prayer_settings", Context.MODE_PRIVATE)
 
-        val autoTurkishAdhan = prefs.getBoolean("auto_turkish_adhan_enabled", true)
-        val autoIqamah = prefs.getBoolean("auto_iqamah_enabled", true)
+        val autoTurkishAdhan = prefs.getBoolean("auto_turkish_adhan_enabled", false)
+        val autoIqamah = prefs.getBoolean("auto_iqamah_enabled", false)
 
         if (!autoTurkishAdhan && !autoIqamah) {
             Log.d(TAG, "Both Turkish Adhan and Iqamah are disabled. Canceling all prayer alarms.")

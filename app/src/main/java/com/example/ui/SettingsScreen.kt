@@ -38,18 +38,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
 import com.example.model.SettingsManager
 import com.example.prayer.PrayerViewModel
+import com.example.ui.theme.AppColorHarmonies
 import com.example.ui.theme.BushraFontFamily
 import com.example.ui.theme.QuranFontFamily
 
-private data class AccentSwatch(
-    val index: Int,
-    val nameAr: String,
-    val previewColor: Color
-)
-
 private data class WallpaperItem(
     val titleAr: String,
-    val drawableRes: Int
+    val drawableRes: Int,
+    val recommendedAccentIndex: Int
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -417,92 +413,54 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Accent Color Swatches
-            SettingsCardContainer(
-                title = "ألوان اللمسات والأزرار",
-                icon = Icons.Default.Palette
-            ) {
-                val swatches = remember {
-                    listOf(
-                        AccentSwatch(0, "ذهبي", Color(0xFFD4A024)),
-                        AccentSwatch(1, "أزرق ملكي", Color(0xFF2563EB)),
-                        AccentSwatch(2, "سماوي", Color(0xFF0284C7)),
-                        AccentSwatch(3, "قرمزي", Color(0xFFDC2626)),
-                        AccentSwatch(4, "زمردي", Color(0xFF16A34A)),
-                        AccentSwatch(5, "رمادي", Color(0xFF64748B))
-                    )
-                }
-
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(swatches) { swatch ->
-                        val selected = accentColorIndex == swatch.index
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { settingsManager.setAppAccentColorIndex(swatch.index) }
-                                .padding(4.dp)
-                                .testTag("accent_color_${swatch.index}")
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(swatch.previewColor)
-                                    .border(
-                                        width = if (selected) 3.dp else 1.dp,
-                                        color = if (selected) colors.onSurface else colors.outlineVariant,
-                                        shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (selected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = swatch.nameAr,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = swatch.nameAr,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) colors.secondary else colors.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+            val wallpapers = remember {
+                listOf(
+                    // New high-resolution wallpapers paired with their exact harmonious accent tones
+                    WallpaperItem("الخط الزمردي الهادئ", R.drawable.bg_new_sage_calligraphy, 1),
+                    WallpaperItem("الزليج الكحلي", R.drawable.bg_new_sapphire_tiles, 3),
+                    WallpaperItem("الزخرفة الفيروزية", R.drawable.bg_new_teal_gold_arabesque, 2),
+                    WallpaperItem("الحرير الزمردي", R.drawable.bg_new_emerald_silk, 1),
+                    WallpaperItem("الخط الكهرماني", R.drawable.bg_new_amber_calligraphy, 4),
+                    WallpaperItem("الحاشية الكحلية", R.drawable.bg_new_navy_border, 3),
+                    WallpaperItem("هندسة الذهب", R.drawable.bg_new_geometric_gold, 4),
+                    WallpaperItem("نقش منتصف الليل", R.drawable.bg_new_midnight_pattern, 3),
+                    WallpaperItem("مئذنة الغسق", R.drawable.bg_new_dusk_minaret, 5),
+                    WallpaperItem("أوراق الزمرد", R.drawable.bg_new_emerald_leaves, 1),
+                    WallpaperItem("الميم المضيء", R.drawable.bg_new_charcoal_meem, 8),
+                    WallpaperItem("سجادة المسجد", R.drawable.bg_new_crimson_mosque, 5),
+                    // Existing HD upscaled wallpapers with harmonized accents
+                    WallpaperItem("الأساسية الذهبية", R.drawable.home_bg_1782755258565, 0),
+                    WallpaperItem("المخصصة 1", R.drawable.custom_bg_1, 0),
+                    WallpaperItem("المخصصة 2", R.drawable.custom_bg_2, 3),
+                    WallpaperItem("المخصصة 3", R.drawable.custom_bg_3, 4),
+                    WallpaperItem("المخصصة 4", R.drawable.custom_bg_4, 1),
+                    WallpaperItem("المخصصة 5", R.drawable.custom_bg_5, 8),
+                    WallpaperItem("الخط الأخضر", R.drawable.bg_green_calligraphy_1783794161261, 1),
+                    WallpaperItem("الحجر العتيق", R.drawable.bg_vintage_gray_1783794178923, 8),
+                    WallpaperItem("الخط الدافئ", R.drawable.bg_brown_brush_1783794190746, 4),
+                    WallpaperItem("السجاد الإسلامي", R.drawable.bg_blue_carpet_1783794200379, 3),
+                    WallpaperItem("الزخرفة الحمراء", R.drawable.bg_red_mandala_1783794216804, 5),
+                    WallpaperItem("الذهبي الدائري", R.drawable.bg_dark_gold_1783794238721, 0),
+                    WallpaperItem("البلاط الأندلسي", R.drawable.bg_blue_gold_tiles_1783794980161, 2)
+                )
             }
+            val activeWallpaperRecommendedAccent = remember(appBackgroundId) {
+                wallpapers.firstOrNull { it.drawableRes == appBackgroundId }?.recommendedAccentIndex ?: 0
+            }
+            val isDarkNow = themeMode != 1
 
-            // 5. Wallpaper Gallery Carousel
+            // 4. Wallpaper Gallery Carousel (Auto-applies harmonized accent color on selection)
             SettingsCardContainer(
-                title = "خلفية التطبيق",
+                title = "خلفيات التطبيق عالية الدقة",
                 icon = Icons.Default.Wallpaper
             ) {
-                val wallpapers = remember {
-                    listOf(
-                        WallpaperItem("الأساسية الذهبية", R.drawable.home_bg_1782755258565),
-                        WallpaperItem("المخصصة 1", R.drawable.custom_bg_1),
-                        WallpaperItem("المخصصة 2", R.drawable.custom_bg_2),
-                        WallpaperItem("المخصصة 3", R.drawable.custom_bg_3),
-                        WallpaperItem("المخصصة 4", R.drawable.custom_bg_4),
-                        WallpaperItem("المخصصة 5", R.drawable.custom_bg_5),
-                        WallpaperItem("الخط الأخضر", R.drawable.bg_green_calligraphy_1783794161261),
-                        WallpaperItem("الحجر العتيق", R.drawable.bg_vintage_gray_1783794178923),
-                        WallpaperItem("الخط الدافئ", R.drawable.bg_brown_brush_1783794190746),
-                        WallpaperItem("السجاد الإسلامي", R.drawable.bg_blue_carpet_1783794200379),
-                        WallpaperItem("الزخرفة الحمراء", R.drawable.bg_red_mandala_1783794216804),
-                        WallpaperItem("الذهبي الدائري", R.drawable.bg_dark_gold_1783794238721),
-                        WallpaperItem("البلاط الأندلسي", R.drawable.bg_blue_gold_tiles_1783794980161)
-                    )
-                }
+                Text(
+                    text = "اختيار أي خلفية يطبق تلقائياً درجة اللون المتناغمة معها، ويمكنك تعديل اللون يدوياً من الأسفل.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                    lineHeight = 19.sp
+                )
 
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -511,16 +469,27 @@ fun SettingsScreen(
                 ) {
                     items(wallpapers) { item ->
                         val isSelected = appBackgroundId == item.drawableRes
+                        val matchedHarmony = AppColorHarmonies.byIndex(item.recommendedAccentIndex)
+                        val dotColor = if (isDarkNow) matchedHarmony.darkAccent else matchedHarmony.lightAccent
+
                         Box(
                             modifier = Modifier
-                                .size(width = 96.dp, height = 132.dp)
+                                .size(width = 102.dp, height = 142.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .border(
                                     width = if (isSelected) 2.5.dp else 1.dp,
                                     color = if (isSelected) colors.secondary else colors.outlineVariant,
                                     shape = RoundedCornerShape(16.dp)
                                 )
-                                .clickable { settingsManager.setAppBackgroundId(item.drawableRes) }
+                                .clickable {
+                                    settingsManager.setAppBackgroundId(item.drawableRes)
+                                    settingsManager.setAppAccentColorIndex(item.recommendedAccentIndex)
+                                    Toast.makeText(
+                                        context,
+                                        "تم تطبيق الخلفية مع لونها المتناغم (${matchedHarmony.nameAr})",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                         ) {
                             Image(
                                 painter = painterResource(id = item.drawableRes),
@@ -534,10 +503,10 @@ fun SettingsScreen(
                                     .align(Alignment.BottomCenter)
                                     .background(
                                         Brush.verticalGradient(
-                                            listOf(Color.Transparent, Color(0xCC060E16))
+                                            listOf(Color.Transparent, Color(0xD9060E16))
                                         )
                                     )
-                                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                                    .padding(horizontal = 6.dp, vertical = 7.dp)
                             ) {
                                 Text(
                                     text = item.titleAr,
@@ -550,6 +519,16 @@ fun SettingsScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
+                            // Harmonized color preview dot in top-start
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(7.dp)
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                                    .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                            )
                             if (isSelected) {
                                 Surface(
                                     shape = CircleShape,
@@ -567,6 +546,105 @@ fun SettingsScreen(
                                             modifier = Modifier.size(15.dp)
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Eye-Friendly Wallpaper-Harmonized Color Swatches
+            SettingsCardContainer(
+                title = "ألوان التطبيق المتناغمة والمريحة للعين",
+                icon = Icons.Default.Palette
+            ) {
+                Text(
+                    text = "درجات ألوان هادئة مشتقة من خلفيات التطبيق لتمنحك تناسقاً مريحاً دون إجهاد للعين.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                    lineHeight = 19.sp
+                )
+
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(AppColorHarmonies.all) { harmony ->
+                        val selected = accentColorIndex == harmony.index
+                        val isRecommendedForBg = activeWallpaperRecommendedAccent == harmony.index
+                        val primaryTone = if (isDarkNow) harmony.darkAccent else harmony.lightAccent
+                        val softTone = if (isDarkNow) harmony.darkSurfaceTint else harmony.lightSurfaceTint
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .width(78.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (selected) colors.secondaryContainer.copy(alpha = 0.70f)
+                                    else Color.Transparent
+                                )
+                                .clickable { settingsManager.setAppAccentColorIndex(harmony.index) }
+                                .padding(horizontal = 4.dp, vertical = 8.dp)
+                                .testTag("accent_color_${harmony.index}")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(primaryTone, softTone)
+                                        )
+                                    )
+                                    .border(
+                                        width = if (selected) 3.dp else 1.5.dp,
+                                        color = if (selected) primaryTone else colors.outlineVariant,
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(primaryTone),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = harmony.nameAr,
+                                            tint = if (isDarkNow) harmony.darkOnAccent else harmony.lightOnAccent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = harmony.nameAr,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) colors.secondary else colors.onSurface,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (isRecommendedForBg) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = colors.secondary.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = "متناغم",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.secondary,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
                                 }
                             }
                         }

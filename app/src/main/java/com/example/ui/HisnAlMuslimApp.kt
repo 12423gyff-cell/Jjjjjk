@@ -202,13 +202,13 @@ fun HisnAlMuslimApp(intent: android.content.Intent? = null, onIntentHandled: () 
                 contentScale = ContentScale.Crop
             )
             
-            // Deterministic high-contrast readability veil so Light mode ALWAYS has a light backdrop
-            // and Dark mode ALWAYS has a deep dark backdrop regardless of selected wallpaper
+            // Deterministic high-contrast readability veil harmonized with the active color theme
+            // so Light mode ALWAYS has a soft light backdrop and Dark mode ALWAYS has a rich dark backdrop
             val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             val overlayColor = if (isDarkTheme) {
-                Color(0xFF081018).copy(alpha = 0.68f)
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.58f)
             } else {
-                Color(0xFFF8F4EC).copy(alpha = 0.86f)
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
             }
             Box(modifier = Modifier.fillMaxSize().background(overlayColor))
             

@@ -7,7 +7,143 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
+
+/**
+ * Curated, eye-friendly color harmonies derived directly from the app's Islamic wallpapers.
+ * Every palette is tuned for effortless long-form reading in both Dark and Light modes
+ * without harsh saturation or contrast fatigue.
+ */
+data class AppColorHarmony(
+    val index: Int,
+    val nameAr: String,
+    val darkAccent: Color,
+    val darkOnAccent: Color,
+    val darkSurfaceTint: Color,
+    val lightAccent: Color,
+    val lightOnAccent: Color,
+    val lightSurfaceTint: Color
+)
+
+object AppColorHarmonies {
+    val all: List<AppColorHarmony> = listOf(
+        // 0: Warm Amber Gold (Default Golden, Dark Gold, Vintage Calligraphy)
+        AppColorHarmony(
+            index = 0,
+            nameAr = "ذهبي كهرماني",
+            darkAccent = Color(0xFFE6C27A),
+            darkOnAccent = Color(0xFF241902),
+            darkSurfaceTint = Color(0xFF1A1E24),
+            lightAccent = Color(0xFF8C6620),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFFBF7EE)
+        ),
+        // 1: Silk Emerald (Emerald Silk, Emerald Leaves, Green Calligraphy)
+        AppColorHarmony(
+            index = 1,
+            nameAr = "زمردي حريري",
+            darkAccent = Color(0xFF63C29F),
+            darkOnAccent = Color(0xFF06261B),
+            darkSurfaceTint = Color(0xFF0E1F1D),
+            lightAccent = Color(0xFF1C6E54),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFF3F9F6)
+        ),
+        // 2: Teal Arabesque (Teal Gold Arabesque, Andalusian Tiles)
+        AppColorHarmony(
+            index = 2,
+            nameAr = "فيروزي مذهب",
+            darkAccent = Color(0xFF5BBBC2),
+            darkOnAccent = Color(0xFF052427),
+            darkSurfaceTint = Color(0xFF0D1E22),
+            lightAccent = Color(0xFF156973),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFF2F8F9)
+        ),
+        // 3: Midnight Sapphire (Navy Border, Midnight Star Pattern, Blue Carpet)
+        AppColorHarmony(
+            index = 3,
+            nameAr = "كحلي ملكي",
+            darkAccent = Color(0xFF83AEDB),
+            darkOnAccent = Color(0xFF091D33),
+            darkSurfaceTint = Color(0xFF101B29),
+            lightAccent = Color(0xFF285585),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFF4F7FB)
+        ),
+        // 4: Warm Bronze / Umber (Amber Calligraphy, Brown Brush, Geometric Gold)
+        AppColorHarmony(
+            index = 4,
+            nameAr = "برونزي خطي",
+            darkAccent = Color(0xFFD9A978),
+            darkOnAccent = Color(0xFF281706),
+            darkSurfaceTint = Color(0xFF1C1815),
+            lightAccent = Color(0xFF85542B),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFFAF5EF)
+        ),
+        // 5: Dusk Coral Rose (Dusk Minaret, Crimson Mosque, Red Mandala)
+        AppColorHarmony(
+            index = 5,
+            nameAr = "غسقي مرجاني",
+            darkAccent = Color(0xFFDE958E),
+            darkOnAccent = Color(0xFF2D100D),
+            darkSurfaceTint = Color(0xFF1F1619),
+            lightAccent = Color(0xFF994A45),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFFAF4F3)
+        ),
+        // 6: Calm Olive Sage (Soft Botanical & Nature Calm)
+        AppColorHarmony(
+            index = 6,
+            nameAr = "زيتوني هادئ",
+            darkAccent = Color(0xFFA2BF82),
+            darkOnAccent = Color(0xFF1A260D),
+            darkSurfaceTint = Color(0xFF151E16),
+            lightAccent = Color(0xFF4F6B36),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFF5F8F2)
+        ),
+        // 7: Twilight Plum (Soft Dusk Violet)
+        AppColorHarmony(
+            index = 7,
+            nameAr = "بنفسجي ليلي",
+            darkAccent = Color(0xFFB7A1DB),
+            darkOnAccent = Color(0xFF1F1333),
+            darkSurfaceTint = Color(0xFF181524),
+            lightAccent = Color(0xFF634B8C),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFF7F5FB)
+        ),
+        // 8: Pearl Silver / Slate (Charcoal Meem, Vintage Stone)
+        AppColorHarmony(
+            index = 8,
+            nameAr = "فضي لؤلؤي",
+            darkAccent = Color(0xFFBCC8D6),
+            darkOnAccent = Color(0xFF16202B),
+            darkSurfaceTint = Color(0xFF15191F),
+            lightAccent = Color(0xFF4D5C6B),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFF5F7F9)
+        ),
+        // 9: Serene Sky (Calm Horizon Cerulean)
+        AppColorHarmony(
+            index = 9,
+            nameAr = "سماوي صافي",
+            darkAccent = Color(0xFF72BEE0),
+            darkOnAccent = Color(0xFF062130),
+            darkSurfaceTint = Color(0xFF101D26),
+            lightAccent = Color(0xFF1C6B8C),
+            lightOnAccent = Color(0xFFFFFFFF),
+            lightSurfaceTint = Color(0xFFF2F8FB)
+        )
+    )
+
+    fun byIndex(index: Int): AppColorHarmony {
+        return all.firstOrNull { it.index == index } ?: all[0]
+    }
+}
 
 private val LightColorScheme = lightColorScheme(
     primary = md_theme_light_primary,
@@ -89,23 +225,50 @@ fun MyApplicationTheme(
 ) {
     // Strictly ignore OS dynamic colors and system Force Dark — deterministic palette only
     val baseColorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val harmony = AppColorHarmonies.byIndex(accentColorIndex)
 
-    // Explicit high-contrast accent + contrasting onSecondary pairing for every accent index
-    // 0=Gold, 1=Royal Blue, 2=Sky Blue, 3=Royal Red, 4=Emerald Green, 5=Slate Gray
-    val (selectedAccentColor, selectedOnAccentColor) = when (accentColorIndex) {
-        1 -> if (darkTheme) Color(0xFF60A5FA) to Color(0xFF0A1D37) else Color(0xFF1D4ED8) to Color.White
-        2 -> if (darkTheme) Color(0xFF38BDF8) to Color(0xFF062333) else Color(0xFF0369A1) to Color.White
-        3 -> if (darkTheme) Color(0xFFF87171) to Color(0xFF3A0A0A) else Color(0xFFB91C1C) to Color.White
-        4 -> if (darkTheme) Color(0xFF4ADE80) to Color(0xFF052E16) else Color(0xFF15803D) to Color.White
-        5 -> if (darkTheme) Color(0xFFCBD5E1) to Color(0xFF1E293B) else Color(0xFF475569) to Color.White
-        else -> if (darkTheme) Color(0xFFF3CA6C) to Color(0xFF2B1E00) else Color(0xFF9A6B00) to Color.White
+    val selectedAccent = if (darkTheme) harmony.darkAccent else harmony.lightAccent
+    val selectedOnAccent = if (darkTheme) harmony.darkOnAccent else harmony.lightOnAccent
+    val harmonizedSurface = if (darkTheme) {
+        lerp(baseColorScheme.surface, harmony.darkSurfaceTint, 0.55f)
+    } else {
+        lerp(baseColorScheme.surface, harmony.lightSurfaceTint, 0.65f)
+    }
+    val harmonizedSurfaceLow = if (darkTheme) {
+        lerp(baseColorScheme.surfaceContainerLow, harmony.darkSurfaceTint, 0.45f)
+    } else {
+        lerp(baseColorScheme.surfaceContainerLow, harmony.lightSurfaceTint, 0.50f)
+    }
+    val harmonizedSurfaceContainer = if (darkTheme) {
+        lerp(baseColorScheme.surfaceContainer, harmony.darkSurfaceTint, 0.45f)
+    } else {
+        lerp(baseColorScheme.surfaceContainer, harmony.lightSurfaceTint, 0.45f)
+    }
+    val harmonizedOutlineVariant = if (darkTheme) {
+        lerp(baseColorScheme.outlineVariant, selectedAccent, 0.22f)
+    } else {
+        lerp(baseColorScheme.outlineVariant, selectedAccent, 0.20f)
     }
 
     val colorScheme = baseColorScheme.copy(
-        secondary = selectedAccentColor,
-        onSecondary = selectedOnAccentColor,
-        secondaryContainer = selectedAccentColor.copy(alpha = if (darkTheme) 0.22f else 0.14f),
-        onSecondaryContainer = if (darkTheme) selectedAccentColor else selectedAccentColor
+        primary = if (darkTheme) lerp(selectedAccent, Color.White, 0.14f) else lerp(selectedAccent, Color(0xFF10202E), 0.25f),
+        onPrimary = selectedOnAccent,
+        secondary = selectedAccent,
+        onSecondary = selectedOnAccent,
+        secondaryContainer = if (darkTheme) {
+            lerp(harmonizedSurface, selectedAccent, 0.20f)
+        } else {
+            lerp(Color.White, selectedAccent, 0.14f)
+        },
+        onSecondaryContainer = if (darkTheme) {
+            lerp(selectedAccent, Color.White, 0.25f)
+        } else {
+            lerp(selectedAccent, Color(0xFF141414), 0.28f)
+        },
+        surface = harmonizedSurface,
+        surfaceContainerLow = harmonizedSurfaceLow,
+        surfaceContainer = harmonizedSurfaceContainer,
+        outlineVariant = harmonizedOutlineVariant
     )
 
     fun TextStyle.scaled(multiplier: Float) = copy(
