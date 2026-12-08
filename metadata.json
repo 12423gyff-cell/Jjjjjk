@@ -1,0 +1,8 @@
+{
+  "name": "حسن للمسلم",
+  "description": "أذكار وأدعية من كتاب حصن المسلم مع تخريج الأحاديث النبوية ودرجة صحتها ومواقيت الصلاة",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

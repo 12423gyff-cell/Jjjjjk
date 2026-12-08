@@ -1,0 +1,402 @@
+package com.example.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.background
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.model.ZikrData
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HisnAlMuslimApp(intent: android.content.Intent? = null, onIntentHandled: () -> Unit = {}) {
+    val context = LocalContext.current
+    val navController = rememberNavController()
+    val categories by ZikrData.categoriesFlow.collectAsState()
+    val error by ZikrData.errorFlow.collectAsState()
+    val propheticChapters by com.example.model.PropheticDuasRepository.chaptersFlow.collectAsState()
+    val propheticFavorites by com.example.model.PropheticDuasRepository.favoritesFlow.collectAsState()
+    
+    val settingsManager = remember { com.example.model.SettingsManager.getInstance(context) }
+    val appBackgroundId by settingsManager.appBackgroundId.collectAsState()
+
+    LaunchedEffect(intent, categories) {
+        if (intent?.data != null && categories.isNotEmpty()) {
+            try {
+                val uriStr = intent.data.toString()
+                if (uriStr.startsWith("hisn://prayer")) {
+                    navController.navigate("categories") {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                    navController.navigate("prayer") {
+                        launchSingleTop = true
+                    }
+                } else if (uriStr.startsWith("hisn://category/")) {
+                    val categoryIdStr = uriStr.substringAfter("hisn://category/").substringBefore("?")
+                    val categoryId = categoryIdStr.toIntOrNull()
+                    val fromAlarm = uriStr.contains("fromAlarm=true")
+                    
+                    if (categoryId != null) {
+                        navController.navigate("categories") {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                        navController.navigate("category/$categoryId?fromAlarm=$fromAlarm") {
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            onIntentHandled()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        ZikrData.loadData(context)
+        com.example.model.PropheticDuasRepository.loadIfNeeded(context)
+    }
+
+    if (error != null) {
+        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Red.copy(alpha=0.3f)), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.lazy.LazyColumn { item { androidx.compose.material3.Text(error ?: "", color = androidx.compose.ui.graphics.Color.White) } }
+        }
+        return
+    }
+
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        bottomBar = {
+            val navBackStackEntry by navController.currentBackStackEntryAsState()
+            val currentRoute = navBackStackEntry?.destination?.route
+            
+            if (currentRoute == "categories" || currentRoute == "prophetic_duas" || currentRoute == "favorites" || currentRoute == "settings") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .height(78.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    shadowElevation = 16.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val items = listOf(
+                            Triple("categories", "الرئيسية", Icons.Default.Home),
+                            Triple("prophetic_duas", "أدعية الأنبياء", Icons.Default.AutoStories),
+                            Triple("favorites", "المفضلة", Icons.Default.Favorite),
+                            Triple("settings", "الإعدادات", Icons.Default.Settings)
+                        )
+                        
+                        items.forEach { (route, label, icon) ->
+                            val isSelected = currentRoute == route
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .testTag("nav_tab_$route")
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        navController.navigate(route) {
+                                            popUpTo("categories") { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                androidx.compose.foundation.layout.Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 48.dp, height = 34.dp)
+                                            .background(
+                                                color = if (isSelected) MaterialTheme.colorScheme.secondary.copy(alpha = 0.20f) else Color.Transparent,
+                                                shape = RoundedCornerShape(12.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = label,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(23.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Global persistent wallpaper background
+            val safeBg = remember(appBackgroundId) {
+                try {
+                    context.resources.getResourceName(appBackgroundId)
+                    appBackgroundId
+                } catch (e: Exception) {
+                    com.example.R.drawable.home_bg_1782755258565
+                }
+            }
+            Image(
+                painter = painterResource(id = safeBg),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            
+            // Deterministic high-contrast readability veil so Light mode ALWAYS has a light backdrop
+            // and Dark mode ALWAYS has a deep dark backdrop regardless of selected wallpaper
+            val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val overlayColor = if (isDarkTheme) {
+                Color(0xFF081018).copy(alpha = 0.68f)
+            } else {
+                Color(0xFFF8F4EC).copy(alpha = 0.86f)
+            }
+            Box(modifier = Modifier.fillMaxSize().background(overlayColor))
+            
+            // Main navigation content
+            Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+                NavHost(navController = navController, startDestination = "categories") {
+                    composable("categories") {
+                        CategoryListScreen(
+                            categories = categories,
+                            onCategoryClick = { categoryId ->
+                                navController.navigate("category/$categoryId?fromAlarm=false")
+                            },
+                            onPrayerClick = { navController.navigate("prayer") },
+                            onFavoritesClick = { navController.navigate("favorites") },
+                            onAlarmClick = { navController.navigate("alarm") },
+                            onQuranClick = { surahName, text ->
+                                val route = if (text != null) {
+                                    "quran/${android.net.Uri.encode(surahName)}?text=${android.net.Uri.encode(text)}"
+                                } else {
+                                    "quran/${android.net.Uri.encode(surahName)}"
+                                }
+                                navController.navigate(route)
+                            }
+                        )
+                    }
+                    composable("alarm") {
+                        AzkarAlarmScreen(
+                            categories = categories,
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable(
+                        route = "category/{categoryId}?fromAlarm={fromAlarm}",
+                        arguments = listOf(
+                            androidx.navigation.navArgument("categoryId") {
+                                type = androidx.navigation.NavType.StringType
+                            },
+                            androidx.navigation.navArgument("fromAlarm") {
+                                type = androidx.navigation.NavType.BoolType
+                                defaultValue = false
+                            }
+                        ),
+                        deepLinks = listOf(
+                            androidx.navigation.navDeepLink { uriPattern = "hisn://category/{categoryId}?fromAlarm={fromAlarm}" },
+                            androidx.navigation.navDeepLink { uriPattern = "hisn://category/{categoryId}" }
+                        )
+                    ) { backStackEntry ->
+                        val categoryId = backStackEntry.arguments?.getString("categoryId")?.toIntOrNull()
+                        val fromAlarm = backStackEntry.arguments?.getBoolean("fromAlarm") ?: false
+                        val category = remember(categories, categoryId) {
+                            categories.find { it.id == categoryId }
+                        }
+
+                        if (category != null) {
+                            ZikrListScreen(
+                                category = category,
+                                fromAlarm = fromAlarm,
+                                onBackClick = { navController.popBackStack() },
+                                onQuranClick = { surahName, text ->
+                                    val route = if (text != null) {
+                                        "quran/${android.net.Uri.encode(surahName)}?text=${android.net.Uri.encode(text)}"
+                                    } else {
+                                        "quran/${android.net.Uri.encode(surahName)}"
+                                    }
+                                    navController.navigate(route)
+                                }
+                            )
+                        } else if (categories.isEmpty()) {
+                            // Waiting for categories to load from background IO
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        } else {
+                            // Category genuinely not found
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                androidx.compose.foundation.layout.Column(
+                                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(24.dp)
+                                ) {
+                                    androidx.compose.material3.Text(
+                                        text = "عذراً، لم يتم العثور على هذا الباب",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
+                                    androidx.compose.material3.Button(
+                                        onClick = { navController.popBackStack() },
+                                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.secondary
+                                        )
+                                    ) {
+                                        androidx.compose.material3.Text("العودة للأبواب")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    composable("prayer") {
+                        PrayerTimesScreen(onBackClick = { navController.popBackStack() })
+                    }
+                    composable("favorites") {
+                        FavoritesScreen(
+                            categories = categories,
+                            onBackClick = { navController.popBackStack() },
+                            onQuranClick = { surahName, text ->
+                                val route = if (text != null) {
+                                    "quran/${android.net.Uri.encode(surahName)}?text=${android.net.Uri.encode(text)}"
+                                } else {
+                                    "quran/${android.net.Uri.encode(surahName)}"
+                                }
+                                navController.navigate(route)
+                            }
+                        )
+                    }
+                    composable("prophetic_duas") {
+                        PropheticDuasHomeScreen(
+                            chapters = propheticChapters,
+                            favorites = propheticFavorites,
+                            onChapterClick = { chapterId ->
+                                navController.navigate("prophetic_chapter/$chapterId")
+                            },
+                            onToggleFavorite = { duaId ->
+                                com.example.model.PropheticDuasRepository.toggleFavorite(context, duaId)
+                            }
+                        )
+                    }
+                    composable(
+                        route = "prophetic_chapter/{chapterId}",
+                        arguments = listOf(
+                            androidx.navigation.navArgument("chapterId") {
+                                type = androidx.navigation.NavType.IntType
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val chapterId = backStackEntry.arguments?.getInt("chapterId") ?: 1
+                        val chapter = remember(propheticChapters, chapterId) {
+                            propheticChapters.find { it.id == chapterId }
+                        }
+                        if (chapter != null) {
+                            PropheticChapterDetailScreen(
+                                chapter = chapter,
+                                favorites = propheticFavorites,
+                                onBackClick = { navController.popBackStack() },
+                                onToggleFavorite = { duaId ->
+                                    com.example.model.PropheticDuasRepository.toggleFavorite(context, duaId)
+                                }
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
+                    composable("settings") {
+                        SettingsScreen(onBackClick = { navController.popBackStack() })
+                    }
+                    composable(
+                        route = "quran/{surahName}?text={text}",
+                        arguments = listOf(
+                            androidx.navigation.navArgument("surahName") { type = androidx.navigation.NavType.StringType },
+                            androidx.navigation.navArgument("text") { 
+                                type = androidx.navigation.NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val surahName = backStackEntry.arguments?.getString("surahName") ?: "سورة"
+                        val text = backStackEntry.arguments?.getString("text")
+                        QuranReadingScreen(
+                            title = surahName,
+                            customText = text,
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
