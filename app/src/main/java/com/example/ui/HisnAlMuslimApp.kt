@@ -51,36 +51,60 @@ fun HisnAlMuslimApp(intent: android.content.Intent? = null, onIntentHandled: () 
     
     val settingsManager = remember { com.example.model.SettingsManager.getInstance(context) }
     val appBackgroundId by settingsManager.appBackgroundId.collectAsState()
+    val wallpaperOverlayAlpha by settingsManager.wallpaperOverlayAlpha.collectAsState()
 
     LaunchedEffect(intent, categories) {
-        if (intent?.data != null && categories.isNotEmpty()) {
+        val uriStr = intent?.data?.toString()
+        if (uriStr != null) {
             try {
-                val uriStr = intent.data.toString()
-                if (uriStr.startsWith("hisn://prayer")) {
-                    navController.navigate("categories") {
-                        popUpTo(navController.graph.id) { inclusive = true }
-                    }
-                    navController.navigate("prayer") {
-                        launchSingleTop = true
-                    }
-                } else if (uriStr.startsWith("hisn://category/")) {
-                    val categoryIdStr = uriStr.substringAfter("hisn://category/").substringBefore("?")
-                    val categoryId = categoryIdStr.toIntOrNull()
-                    val fromAlarm = uriStr.contains("fromAlarm=true")
-                    
-                    if (categoryId != null) {
+                when {
+                    uriStr.startsWith("hisn://prayer") -> {
                         navController.navigate("categories") {
                             popUpTo(navController.graph.id) { inclusive = true }
                         }
-                        navController.navigate("category/$categoryId?fromAlarm=$fromAlarm") {
+                        navController.navigate("prayer") {
                             launchSingleTop = true
                         }
+                        onIntentHandled()
+                    }
+                    uriStr.startsWith("hisn://tasbeeh") -> {
+                        navController.navigate("categories") {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                        navController.navigate("tasbeeh") {
+                            launchSingleTop = true
+                        }
+                        onIntentHandled()
+                    }
+                    uriStr.startsWith("hisn://alarm") -> {
+                        navController.navigate("categories") {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                        navController.navigate("alarm") {
+                            launchSingleTop = true
+                        }
+                        onIntentHandled()
+                    }
+                    uriStr.startsWith("hisn://category/") && categories.isNotEmpty() -> {
+                        val categoryIdStr = uriStr.substringAfter("hisn://category/").substringBefore("?")
+                        val categoryId = categoryIdStr.toIntOrNull()
+                        val fromAlarm = uriStr.contains("fromAlarm=true")
+
+                        if (categoryId != null) {
+                            navController.navigate("categories") {
+                                popUpTo(navController.graph.id) { inclusive = true }
+                            }
+                            navController.navigate("category/$categoryId?fromAlarm=$fromAlarm") {
+                                launchSingleTop = true
+                            }
+                        }
+                        onIntentHandled()
                     }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+                onIntentHandled()
             }
-            onIntentHandled()
         }
     }
 
@@ -107,12 +131,12 @@ fun HisnAlMuslimApp(intent: android.content.Intent? = null, onIntentHandled: () 
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .height(78.dp),
+                        .height(84.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                     shadowElevation = 16.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f))
+                    border = androidx.compose.foundation.BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
                 ) {
                     Row(
                         modifier = Modifier
@@ -202,18 +226,26 @@ fun HisnAlMuslimApp(intent: android.content.Intent? = null, onIntentHandled: () 
                 contentScale = ContentScale.Crop
             )
             
-            // Deterministic high-contrast readability veil harmonized with the active color theme
-            // so Light mode ALWAYS has a soft light backdrop and Dark mode ALWAYS has a rich dark backdrop
+            // Crisp HD wallpaper visibility by default (both Light & Dark modes),
+            // with optional user-adjustable veil from Settings (0%..75%)
             val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            val overlayColor = if (isDarkTheme) {
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.58f)
-            } else {
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+            if (wallpaperOverlayAlpha > 0.005f) {
+                val veilBase = if (isDarkTheme) Color.Black else MaterialTheme.colorScheme.surface
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(veilBase.copy(alpha = wallpaperOverlayAlpha))
+                )
             }
-            Box(modifier = Modifier.fillMaxSize().background(overlayColor))
             
-            // Main navigation content
-            Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            // Main navigation content (allow full-bleed edge-to-edge for the cosmic Tasbeeh screen)
+            val currentNavEntry by navController.currentBackStackEntryAsState()
+            val isFullBleedRoute = currentNavEntry?.destination?.route == "tasbeeh"
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (isFullBleedRoute) Modifier else Modifier.padding(paddingValues))
+            ) {
                 NavHost(navController = navController, startDestination = "categories") {
                     composable("categories") {
                         CategoryListScreen(
@@ -224,6 +256,7 @@ fun HisnAlMuslimApp(intent: android.content.Intent? = null, onIntentHandled: () 
                             onPrayerClick = { navController.navigate("prayer") },
                             onFavoritesClick = { navController.navigate("favorites") },
                             onAlarmClick = { navController.navigate("alarm") },
+                            onTasbeehClick = { navController.navigate("tasbeeh") },
                             onQuranClick = { surahName, text ->
                                 val route = if (text != null) {
                                     "quran/${android.net.Uri.encode(surahName)}?text=${android.net.Uri.encode(text)}"
@@ -237,6 +270,11 @@ fun HisnAlMuslimApp(intent: android.content.Intent? = null, onIntentHandled: () 
                     composable("alarm") {
                         AzkarAlarmScreen(
                             categories = categories,
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable("tasbeeh") {
+                        TasbeehScreen(
                             onBackClick = { navController.popBackStack() }
                         )
                     }
@@ -358,6 +396,47 @@ fun HisnAlMuslimApp(intent: android.content.Intent? = null, onIntentHandled: () 
                         if (chapter != null) {
                             PropheticChapterDetailScreen(
                                 chapter = chapter,
+                                favorites = propheticFavorites,
+                                onBackClick = { navController.popBackStack() },
+                                onSubGroupClick = { chId, sgId ->
+                                    navController.navigate("prophetic_subgroup/$chId/${android.net.Uri.encode(sgId)}")
+                                },
+                                onToggleFavorite = { duaId ->
+                                    com.example.model.PropheticDuasRepository.toggleFavorite(context, duaId)
+                                }
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
+                    composable(
+                        route = "prophetic_subgroup/{chapterId}/{subGroupId}",
+                        arguments = listOf(
+                            androidx.navigation.navArgument("chapterId") {
+                                type = androidx.navigation.NavType.IntType
+                            },
+                            androidx.navigation.navArgument("subGroupId") {
+                                type = androidx.navigation.NavType.StringType
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val chapterId = backStackEntry.arguments?.getInt("chapterId") ?: 1
+                        val subGroupId = backStackEntry.arguments?.getString("subGroupId") ?: ""
+                        val chapter = remember(propheticChapters, chapterId) {
+                            propheticChapters.find { it.id == chapterId }
+                        }
+                        val subGroup = remember(chapter, subGroupId) {
+                            chapter?.subGroups?.find { it.id == subGroupId }
+                        }
+                        if (chapter != null && subGroup != null) {
+                            PropheticSubGroupDetailScreen(
+                                sectionTitle = chapter.title,
+                                subGroup = subGroup,
                                 favorites = propheticFavorites,
                                 onBackClick = { navController.popBackStack() },
                                 onToggleFavorite = { duaId ->

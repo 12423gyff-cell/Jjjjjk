@@ -8,37 +8,60 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 
 data class PropheticDuaItem(
     val id: String,
-    val number: Int,
+    val number: Int = 1,
     val title: String,
-    val prophetOrTopic: String,
+    val prophetOrTopic: String = "",
     val duaText: String,
-    val isQuran: Boolean,
-    val story: String,
-    val evidenceVerseOrHadith: String,
-    val sourceReference: String,
-    val meaningAndBenefit: String,
+    val isQuran: Boolean = false,
+    val story: String = "",
+    val evidenceVerseOrHadith: String = "",
+    val sourceReference: String = "",
+    val meaningAndBenefit: String = "",
     val scholarlyNote: String = "",
     val imageKey: String = "madinah_arch"
+)
+
+data class PropheticSubGroup(
+    val id: String,
+    val title: String,
+    val subtitle: String = "",
+    val imageKey: String = "madinah_arch",
+    val intro: String = "",
+    val items: List<PropheticDuaItem> = emptyList()
 )
 
 data class PropheticChapter(
     val id: Int,
     val title: String,
-    val subtitle: String,
-    val filterTag: String,
-    val imageKey: String,
-    val intro: String,
-    val items: List<PropheticDuaItem>
+    val subtitle: String = "",
+    val filterTag: String = "",
+    val imageKey: String = "madinah_arch",
+    val intro: String = "",
+    val items: List<PropheticDuaItem> = emptyList(),
+    val subGroups: List<PropheticSubGroup> = emptyList()
+)
+
+private data class PropheticEncyclopediaRoot(
+    val version: Int = 2,
+    val title: String = "",
+    val chapters: List<PropheticChapter> = emptyList()
 )
 
 object PropheticDuasRepository {
     private const val TAG = "PropheticDuasRepository"
     private const val PREFS_NAME = "prophetic_duas_prefs"
     private const val KEY_FAVORITES = "favorite_dua_ids"
+
+    private val moshi: Moshi by lazy {
+        Moshi.Builder()
+            .add(KotlinJsonAdapterFactory())
+            .build()
+    }
 
     private val _chaptersFlow = MutableStateFlow<List<PropheticChapter>>(emptyList())
     val chaptersFlow: StateFlow<List<PropheticChapter>> = _chaptersFlow.asStateFlow()
@@ -48,6 +71,19 @@ object PropheticDuasRepository {
 
     private val _isLoadedFlow = MutableStateFlow(false)
     val isLoadedFlow: StateFlow<Boolean> = _isLoadedFlow.asStateFlow()
+
+    fun parseEncyclopediaJson(jsonString: String): List<PropheticChapter> {
+        val adapter = moshi.adapter(PropheticEncyclopediaRoot::class.java)
+        val root = adapter.fromJson(jsonString) ?: return emptyList()
+        return root.chapters.map { ch ->
+            val resolvedItems = if (ch.subGroups.isNotEmpty()) {
+                ch.subGroups.flatMap { it.items }
+            } else {
+                ch.items
+            }
+            ch.copy(items = resolvedItems)
+        }
+    }
 
     suspend fun loadIfNeeded(context: Context) {
         loadFavorites(context)
@@ -60,49 +96,7 @@ object PropheticDuasRepository {
                     .bufferedReader(Charsets.UTF_8)
                     .use { it.readText() }
 
-                val root = JSONObject(jsonString)
-                val chaptersArray = root.getJSONArray("chapters")
-                val chapters = mutableListOf<PropheticChapter>()
-
-                for (i in 0 until chaptersArray.length()) {
-                    val chObj = chaptersArray.getJSONObject(i)
-                    val itemsArray = chObj.getJSONArray("items")
-                    val items = mutableListOf<PropheticDuaItem>()
-
-                    for (j in 0 until itemsArray.length()) {
-                        val itemObj = itemsArray.getJSONObject(j)
-                        items.add(
-                            PropheticDuaItem(
-                                id = itemObj.getString("id"),
-                                number = itemObj.optInt("number", j + 1),
-                                title = itemObj.getString("title"),
-                                prophetOrTopic = itemObj.optString("prophetOrTopic", ""),
-                                duaText = itemObj.getString("duaText"),
-                                isQuran = itemObj.optBoolean("isQuran", false),
-                                story = itemObj.optString("story", ""),
-                                evidenceVerseOrHadith = itemObj.optString("evidenceVerseOrHadith", ""),
-                                sourceReference = itemObj.optString("sourceReference", ""),
-                                meaningAndBenefit = itemObj.optString("meaningAndBenefit", ""),
-                                scholarlyNote = itemObj.optString("scholarlyNote", ""),
-                                imageKey = itemObj.optString("imageKey", "madinah_arch")
-                            )
-                        )
-                    }
-
-                    chapters.add(
-                        PropheticChapter(
-                            id = chObj.getInt("id"),
-                            title = chObj.getString("title"),
-                            subtitle = chObj.optString("subtitle", ""),
-                            filterTag = chObj.optString("filterTag", ""),
-                            imageKey = chObj.optString("imageKey", "madinah_arch"),
-                            intro = chObj.optString("intro", ""),
-                            items = items
-                        )
-                    )
-                }
-
-                _chaptersFlow.value = chapters
+                _chaptersFlow.value = parseEncyclopediaJson(jsonString)
                 _isLoadedFlow.value = true
             } catch (e: Exception) {
                 Log.e(TAG, "Error loading prophetic_duas.json", e)

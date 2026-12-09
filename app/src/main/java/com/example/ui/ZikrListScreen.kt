@@ -1024,10 +1024,32 @@ fun ZikrLuxuryCard(
             }
             val counterRes = if (isDarkCard) R.drawable.btn_counter_dark else R.drawable.btn_counter_light
             val resetRes = if (isDarkCard) R.drawable.btn_reset_dark else R.drawable.btn_reset_light
-            val counterNumberColor = if (isDarkCard) Color(0xFFDFC082) else Color(0xFF7A5C2E)
-            val counterArcColor = if (isDarkCard) Color(0xFFD6B46C) else Color(0xFFC29B53)
-            val narratorBgColor = if (isDarkCard) Color(0xFF3A3426).copy(alpha = 0.88f) else Color(0xFFEDE4D1).copy(alpha = 0.94f)
-            val narratorBorderColor = if (isDarkCard) Color(0xFFC5A870).copy(alpha = 0.55f) else Color(0xFFC8B282).copy(alpha = 0.65f)
+            val themeAccent = MaterialTheme.colorScheme.secondary
+            val completionGreen = if (isDarkCard) Color(0xFF34D399) else Color(0xFF0F8A5F)
+            val activeArcColor = if (isCompleted) completionGreen else themeAccent
+            val arcTrackColor = if (isDarkCard) {
+                Color.Black.copy(alpha = 0.55f)
+            } else {
+                Color(0xFF2B2113).copy(alpha = 0.22f)
+            }
+            val arcOuterOutline = if (isDarkCard) {
+                Color.White.copy(alpha = 0.22f)
+            } else {
+                Color.White.copy(alpha = 0.85f)
+            }
+            val counterNumberColor = if (isCompleted) {
+                completionGreen
+            } else if (isDarkCard) {
+                androidx.compose.ui.graphics.lerp(themeAccent, Color.White, 0.35f)
+            } else {
+                androidx.compose.ui.graphics.lerp(themeAccent, Color(0xFF1F160A), 0.30f)
+            }
+            val narratorBgColor = if (isDarkCard) {
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f)
+            }
+            val narratorBorderColor = themeAccent.copy(alpha = if (isDarkCard) 0.65f else 0.55f)
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1038,20 +1060,19 @@ fun ZikrLuxuryCard(
                     Surface(
                         color = narratorBgColor,
                         shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-                        border = BorderStroke(1.dp, narratorBorderColor)
+                        border = BorderStroke(1.2.dp, narratorBorderColor)
                     ) {
                         Text(
                             text = narratorTag,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = BushraFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp
+                                fontWeight = FontWeight.Bold
                             ),
                             color = counterNumberColor,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
 
                 // Counter Square centered + Reset Square positioned to its side
@@ -1059,11 +1080,12 @@ fun ZikrLuxuryCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Main Counter Square (btn_counter_light / btn_counter_dark)
+                    // Main Counter Square (btn_counter_light / btn_counter_dark) with High-Contrast Theme Progress Ring
                     Box(
                         modifier = Modifier
-                            .size(104.dp)
+                            .size(112.dp)
                             .clip(RoundedCornerShape(24.dp))
+                            .testTag("zikr_counter_${zikr.id}")
                             .clickable(enabled = !isCompleted) {
                                 if (currentCount < zikr.count) {
                                     currentCount++
@@ -1080,33 +1102,103 @@ fun ZikrLuxuryCard(
                             contentScale = ContentScale.Fit
                         )
 
-                        // Golden progress arc sweeping around the inner circular track
-                        val targetProgress = when {
-                            zikr.count <= 0 -> 1f
-                            currentCount == 0 -> 0.25f // Subtle golden arc accent on initial state matching preview
-                            else -> (currentCount.toFloat() / zikr.count.toFloat()).coerceIn(0f, 1f)
-                        }
+                        // Accurate 0% -> 100% progress ratio with smooth spring/tween sweep
+                        val targetProgress = computeCounterProgress(currentCount, zikr.count)
                         val animatedProgress by animateFloatAsState(
                             targetValue = targetProgress,
+                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 240),
                             label = "counter_arc_progress"
                         )
 
-                        CircularProgressIndicator(
-                            progress = { animatedProgress },
-                            modifier = Modifier.size(66.dp),
-                            color = counterArcColor,
-                            trackColor = Color.Transparent,
-                            strokeWidth = 3.5.dp,
-                            strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
-                        )
+                        // High-contrast, wallpaper/theme-harmonized progress track + luminous arc + tip dot
+                        androidx.compose.foundation.Canvas(
+                            modifier = Modifier.size(78.dp)
+                        ) {
+                            val strokePx = 6.dp.toPx()
+                            val inset = strokePx / 2f + 2.dp.toPx()
+                            val arcSize = androidx.compose.ui.geometry.Size(
+                                size.width - inset * 2f,
+                                size.height - inset * 2f
+                            )
+                            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+
+                            // 1. Subtle contrasting halo behind the track so the ring separates cleanly from the button frame
+                            drawArc(
+                                color = arcOuterOutline,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = strokePx + 3.dp.toPx(),
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                                )
+                            )
+
+                            // 2. Full 360-degree unfilled track (unmistakable remaining vs completed contrast)
+                            drawArc(
+                                color = arcTrackColor,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = strokePx,
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                                )
+                            )
+
+                            // 3. Vibrant theme-synced active progress arc
+                            val sweepAngle = (animatedProgress * 360f).coerceIn(0f, 360f)
+                            if (sweepAngle > 0.5f) {
+                                drawArc(
+                                    color = activeArcColor,
+                                    startAngle = -90f,
+                                    sweepAngle = sweepAngle,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                        width = strokePx,
+                                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                                    )
+                                )
+
+                                // 4. Crisp indicator dot at the leading edge of the arc for instant progress reading
+                                if (animatedProgress < 0.999f) {
+                                    val angleRad = Math.toRadians((-90f + sweepAngle).toDouble())
+                                    val radius = arcSize.width / 2f
+                                    val center = androidx.compose.ui.geometry.Offset(
+                                        size.width / 2f,
+                                        size.height / 2f
+                                    )
+                                    val dotOffset = androidx.compose.ui.geometry.Offset(
+                                        x = center.x + (radius * kotlin.math.cos(angleRad)).toFloat(),
+                                        y = center.y + (radius * kotlin.math.sin(angleRad)).toFloat()
+                                    )
+                                    drawCircle(
+                                        color = Color.White,
+                                        radius = 4.2.dp.toPx(),
+                                        center = dotOffset
+                                    )
+                                    drawCircle(
+                                        color = activeArcColor,
+                                        radius = 2.6.dp.toPx(),
+                                        center = dotOffset
+                                    )
+                                }
+                            }
+                        }
 
                         AnimatedContent(targetState = currentCount, label = "counter_value") { count ->
                             if (count >= zikr.count && zikr.count > 0) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = "تم",
-                                    tint = counterNumberColor,
-                                    modifier = Modifier.size(34.dp)
+                                    tint = completionGreen,
+                                    modifier = Modifier.size(36.dp)
                                 )
                             } else {
                                 val remaining = if (zikr.count > 0) zikr.count - count else 1
@@ -1128,9 +1220,10 @@ fun ZikrLuxuryCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .padding(start = 22.dp)
-                            .size(50.dp)
+                            .padding(start = 18.dp)
+                            .size(52.dp)
                             .clip(RoundedCornerShape(14.dp))
+                            .testTag("zikr_reset_${zikr.id}")
                             .clickable {
                                 if (currentCount > 0) {
                                     currentCount = 0
@@ -1149,7 +1242,38 @@ fun ZikrLuxuryCard(
                         )
                     }
                 }
+
+                // Clear progress caption directly under the counter when target > 1
+                if (zikr.count > 1) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        color = activeArcColor.copy(alpha = if (isDarkCard) 0.22f else 0.14f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, activeArcColor.copy(alpha = 0.55f))
+                    ) {
+                        val caption = if (isCompleted) {
+                            "تم إتمام الذكر (${convertToArabicNumerals("${zikr.count}")}/${convertToArabicNumerals("${zikr.count}")})"
+                        } else {
+                            "المنجز: ${convertToArabicNumerals("$currentCount")} من ${convertToArabicNumerals("${zikr.count}")}"
+                        }
+                        Text(
+                            text = caption,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = counterNumberColor,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp)
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+/**
+ * Pure progress ratio helper for Zikr counter rings (0.0 at zero taps, smoothly advancing to 1.0 on completion).
+ */
+internal fun computeCounterProgress(currentCount: Int, targetCount: Int): Float {
+    if (targetCount <= 0) return 1f
+    if (currentCount <= 0) return 0f
+    return (currentCount.toFloat() / targetCount.toFloat()).coerceIn(0f, 1f)
 }

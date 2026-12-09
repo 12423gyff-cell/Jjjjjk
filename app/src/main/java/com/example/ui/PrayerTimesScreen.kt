@@ -84,7 +84,7 @@ fun PrayerTimesScreen(
 
     var showPrayerSettingsDialog by remember { mutableStateOf(false) }
     var isFetchingGps by remember { mutableStateOf(false) }
-    var heroBgIndex by remember { mutableIntStateOf(0) }
+    var mosqueTheme by remember { mutableStateOf(MosqueBoardTheme.loadSaved(context)) }
 
     val colors = MaterialTheme.colorScheme
 
@@ -347,18 +347,15 @@ fun PrayerTimesScreen(
                 }
 
                 is PrayerUiState.Success -> {
-                    // Hero Countdown & Mosque Photography Banner
-                    PrayerHeroCountdownCard(
-                        state = state,
-                        bgIndex = heroBgIndex,
-                        onCycleBg = { heroBgIndex = (heroBgIndex + 1) % 3 }
-                    )
-
-                    // Six Daily Prayer Times List Card
-                    PrayerScheduleCard(
+                    // Authentic Multi-Theme Mosque Clock Board (Mihrab arch, live clock, Iqamah countdown & 3-column schedule)
+                    MosqueClockPrayerBoard(
                         state = state,
                         iqamahDurations = iqamahDurations,
-                        adhanAdjustments = adhanAdjustments,
+                        selectedTheme = mosqueTheme,
+                        onSelectTheme = { chosen ->
+                            mosqueTheme = chosen
+                            MosqueBoardTheme.save(context, chosen)
+                        },
                         onOpenSettings = { showPrayerSettingsDialog = true }
                     )
 
@@ -1163,29 +1160,33 @@ private fun QiblaCompassCard(
         label = "qibla_needle_rotation"
     )
 
-    val dialSurfaceColor = colors.surfaceContainerHigh
-    val dialRingColor = if (isAligned) colors.tertiary else colors.secondary
-    val dialTickColor = colors.outline
-    val dialNorthColor = colors.error
-    val dialNeedleColor = if (isAligned) colors.tertiary else colors.secondary
-    val dialCenterColor = colors.surface
+    val dialSurfaceColor = Color(0xFF0E2A2B)
+    val dialInnerColor = Color(0xFF091B1C)
+    val brassGold = Color(0xFFE7C26B)
+    val brassDeep = Color(0xFFB58A35)
+    val alignedEmerald = Color(0xFF2ED573)
+    val dialRingColor = if (isAligned) alignedEmerald else brassGold
+    val dialTickColor = brassGold
+    val dialNorthColor = Color(0xFFE85D5D)
+    val dialNeedleColor = if (isAligned) alignedEmerald else brassGold
+    val dialCenterColor = Color(0xFF0B1F20)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = colors.surface.copy(alpha = 0.95f),
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surface.copy(alpha = 0.96f),
         border = BorderStroke(
-            width = if (isAligned) 1.8.dp else 1.dp,
-            color = if (isAligned) colors.tertiary else colors.outlineVariant
+            width = if (isAligned) 2.dp else 1.2.dp,
+            color = if (isAligned) alignedEmerald else brassGold.copy(alpha = 0.55f)
         ),
-        shadowElevation = 2.dp
+        shadowElevation = 4.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1194,14 +1195,23 @@ private fun QiblaCompassCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Explore,
-                        contentDescription = null,
-                        tint = colors.secondary,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = brassGold.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, brassGold.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Explore,
+                                contentDescription = null,
+                                tint = brassDeep,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
                     Column {
                         Text(
                             text = "بوصلة القبلة الشريفة",
@@ -1218,55 +1228,120 @@ private fun QiblaCompassCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isAligned) colors.tertiaryContainer else colors.secondaryContainer
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isAligned) alignedEmerald.copy(alpha = 0.18f) else brassGold.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, if (isAligned) alignedEmerald else brassGold.copy(alpha = 0.5f))
                 ) {
                     Text(
                         text = "${trueQiblaBearing.roundToInt()}°",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isAligned) colors.onTertiaryContainer else colors.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        color = if (isAligned) Color(0xFF0E6E3B) else brassDeep,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
             }
 
-            // Custom Vector Compass Dial
+            // Luxury Brass & Emerald Islamic Qibla Compass Dial
             Box(
-                modifier = Modifier.size(188.dp),
+                modifier = Modifier.size(222.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2f, size.height / 2f)
-                    val radius = size.minDimension / 2f - 8.dp.toPx()
+                    val outerRadius = size.minDimension / 2f - 4.dp.toPx()
+                    val radius = outerRadius - 8.dp.toPx()
 
+                    // Soft emerald alignment halo
+                    if (isAligned) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(alignedEmerald.copy(alpha = 0.34f), Color.Transparent),
+                                center = center,
+                                radius = outerRadius + 4.dp.toPx()
+                            ),
+                            radius = outerRadius + 4.dp.toPx(),
+                            center = center
+                        )
+                    }
+
+                    // Ornate Metallic Brass Bezel
                     drawCircle(
-                        color = dialSurfaceColor,
+                        brush = Brush.linearGradient(
+                            colors = listOf(brassGold, brassDeep, brassGold, Color(0xFF9C7225)),
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, size.height)
+                        ),
+                        radius = outerRadius,
+                        center = center
+                    )
+
+                    // Deep Emerald Dial Face
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(dialSurfaceColor, dialInnerColor),
+                            center = center,
+                            radius = radius
+                        ),
                         radius = radius,
                         center = center
                     )
-                    drawCircle(
-                        color = dialRingColor.copy(alpha = 0.65f),
-                        radius = radius,
-                        center = center,
-                        style = Stroke(width = 3.dp.toPx())
+
+                    // Subtle 8-point Islamic Star Compass Rose inside the dial
+                    val starRadius = radius * 0.52f
+                    val innerStar = radius * 0.24f
+                    val starPath = Path()
+                    for (i in 0 until 16) {
+                        val r = if (i % 2 == 0) starRadius else innerStar
+                        val angle = (i * 22.5 - 90.0) * PI / 180.0
+                        val px = center.x + (r * cos(angle)).toFloat()
+                        val py = center.y + (r * sin(angle)).toFloat()
+                        if (i == 0) starPath.moveTo(px, py) else starPath.lineTo(px, py)
+                    }
+                    starPath.close()
+                    drawPath(
+                        path = starPath,
+                        color = brassGold.copy(alpha = 0.14f)
+                    )
+                    drawPath(
+                        path = starPath,
+                        color = brassGold.copy(alpha = 0.28f),
+                        style = Stroke(width = 1.dp.toPx())
                     )
 
-                    // Degree ticks
-                    for (deg in 0 until 360 step 15) {
+                    // Inner accent ring
+                    drawCircle(
+                        color = dialRingColor.copy(alpha = 0.7f),
+                        radius = radius - 3.dp.toPx(),
+                        center = center,
+                        style = Stroke(width = 1.6.dp.toPx())
+                    )
+
+                    // Degree ticks (every 10 degrees)
+                    for (deg in 0 until 360 step 10) {
                         val rad = (deg - 90) * PI / 180.0
                         val isCardinal = deg % 90 == 0
-                        val tickLen = if (isCardinal) 12.dp.toPx() else 6.dp.toPx()
+                        val isMajor = deg % 30 == 0
+                        val tickLen = when {
+                            isCardinal -> 12.dp.toPx()
+                            isMajor -> 8.dp.toPx()
+                            else -> 4.5.dp.toPx()
+                        }
                         val start = Offset(
-                            x = center.x + ((radius - tickLen) * cos(rad)).toFloat(),
-                            y = center.y + ((radius - tickLen) * sin(rad)).toFloat()
+                            x = center.x + ((radius - 5.dp.toPx() - tickLen) * cos(rad)).toFloat(),
+                            y = center.y + ((radius - 5.dp.toPx() - tickLen) * sin(rad)).toFloat()
                         )
                         val end = Offset(
-                            x = center.x + ((radius - 2.dp.toPx()) * cos(rad)).toFloat(),
-                            y = center.y + ((radius - 2.dp.toPx()) * sin(rad)).toFloat()
+                            x = center.x + ((radius - 5.dp.toPx()) * cos(rad)).toFloat(),
+                            y = center.y + ((radius - 5.dp.toPx()) * sin(rad)).toFloat()
                         )
                         drawLine(
-                            color = if (deg == 0) dialNorthColor else dialTickColor.copy(alpha = if (isCardinal) 0.9f else 0.45f),
+                            color = when {
+                                deg == 0 -> dialNorthColor
+                                isCardinal -> brassGold
+                                isMajor -> dialTickColor.copy(alpha = 0.65f)
+                                else -> dialTickColor.copy(alpha = 0.30f)
+                            },
                             start = start,
                             end = end,
                             strokeWidth = if (isCardinal) 2.5.dp.toPx() else 1.2.dp.toPx(),
@@ -1274,33 +1349,82 @@ private fun QiblaCompassCard(
                         )
                     }
 
-                    // Rotating Qibla Pointer
+                    // Rotating Qibla Pointer with Golden Kaaba Emblem at Tip
                     rotate(degrees = animatedNeedle, pivot = center) {
-                        val tipY = center.y - radius + 16.dp.toPx()
+                        val tipY = center.y - radius + 24.dp.toPx()
                         val arrowPath = Path().apply {
                             moveTo(center.x, tipY)
-                            lineTo(center.x - 11.dp.toPx(), center.y + 8.dp.toPx())
-                            lineTo(center.x, center.y - 2.dp.toPx())
-                            lineTo(center.x + 11.dp.toPx(), center.y + 8.dp.toPx())
+                            lineTo(center.x - 10.dp.toPx(), center.y + 8.dp.toPx())
+                            lineTo(center.x, center.y - 3.dp.toPx())
+                            lineTo(center.x + 10.dp.toPx(), center.y + 8.dp.toPx())
                             close()
                         }
                         drawPath(path = arrowPath, color = dialNeedleColor)
+
+                        // Golden Kaaba icon square right above pointer tip
+                        val kaabaSize = 14.dp.toPx()
+                        val kaabaTopLeft = Offset(center.x - kaabaSize / 2f, tipY - kaabaSize - 2.dp.toPx())
+                        drawRect(
+                            color = Color(0xFF141414),
+                            topLeft = kaabaTopLeft,
+                            size = androidx.compose.ui.geometry.Size(kaabaSize, kaabaSize)
+                        )
+                        drawRect(
+                            color = brassGold,
+                            topLeft = kaabaTopLeft,
+                            size = androidx.compose.ui.geometry.Size(kaabaSize, kaabaSize),
+                            style = Stroke(width = 1.6.dp.toPx())
+                        )
+                        // Kiswah gold band
+                        drawLine(
+                            color = brassGold,
+                            start = Offset(kaabaTopLeft.x + 1.5.dp.toPx(), kaabaTopLeft.y + kaabaSize * 0.32f),
+                            end = Offset(kaabaTopLeft.x + kaabaSize - 1.5.dp.toPx(), kaabaTopLeft.y + kaabaSize * 0.32f),
+                            strokeWidth = 2.dp.toPx()
+                        )
                     }
 
-                    // Center pivot
-                    drawCircle(color = dialNeedleColor, radius = 9.dp.toPx(), center = center)
-                    drawCircle(color = dialCenterColor, radius = 4.dp.toPx(), center = center)
+                    // Center brass medallion
+                    drawCircle(color = dialNeedleColor, radius = 10.dp.toPx(), center = center)
+                    drawCircle(color = dialCenterColor, radius = 4.5.dp.toPx(), center = center)
                 }
 
-                // Cardinal label N
+                // Arabic Cardinal Labels (ش / ج / ق / غ)
                 Text(
                     text = "ش",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.error,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = dialNorthColor,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 18.dp)
+                        .padding(top = 24.dp)
+                )
+                Text(
+                    text = "ج",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = brassGold.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 24.dp)
+                )
+                Text(
+                    text = "ق",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = brassGold.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 24.dp)
+                )
+                Text(
+                    text = "غ",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = brassGold.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 24.dp)
                 )
             }
 

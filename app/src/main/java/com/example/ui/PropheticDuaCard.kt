@@ -161,8 +161,7 @@ fun PropheticDuaCard(
                         text = dua.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = overlayTextWhite,
-                        lineHeight = 24.sp
+                        color = overlayTextWhite
                     )
                 }
             }
@@ -364,8 +363,7 @@ fun PropheticDuaCard(
                             Text(
                                 text = dua.scholarlyNote,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurface,
-                                lineHeight = 20.sp
+                                color = colors.onSurface
                             )
                         }
                     }

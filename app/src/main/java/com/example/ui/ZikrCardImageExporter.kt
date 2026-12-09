@@ -204,7 +204,7 @@ object ZikrCardImageExporter {
         isDark: Boolean
     ): Bitmap {
         val khalidTypeface = ResourcesCompat.getFont(context, R.font.khalid_art_bold) ?: Typeface.SERIF
-        val bushraTypeface = ResourcesCompat.getFont(context, R.font.rtl_bushra_medium) ?: Typeface.SANS_SERIF
+        val bushraTypeface = ResourcesCompat.getFont(context, R.font.khalid_art_bold) ?: Typeface.SANS_SERIF
 
         val bannerBmp = decodeScaledBitmap(
             context,

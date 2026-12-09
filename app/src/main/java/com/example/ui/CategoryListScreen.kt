@@ -24,9 +24,25 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +94,7 @@ fun CategoryListScreen(
     onPrayerClick: () -> Unit = {},
     onFavoritesClick: () -> Unit = {},
     onAlarmClick: () -> Unit = {},
+    onTasbeehClick: () -> Unit = {},
     onQuranClick: (String, String?) -> Unit = { _, _ -> },
     viewModel: ZikrViewModel = viewModel(
         factory = androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(
@@ -88,6 +105,11 @@ fun CategoryListScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("الكل") }
     var showTasbeehDialog by remember { mutableStateOf(false) }
+    var fabMenuExpanded by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = fabMenuExpanded) {
+        fabMenuExpanded = false
+    }
     
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
@@ -156,21 +178,156 @@ fun CategoryListScreen(
         list
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAlarmClick,
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary,
-                shape = CircleShape,
-                modifier = Modifier.size(60.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Alarm", modifier = Modifier.size(32.dp))
+    val fabRotation by animateFloatAsState(
+        targetValue = if (fabMenuExpanded) 45f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "fab_rotation"
+    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            floatingActionButton = {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Option 2: Floating Tasbeeh Button
+                    AnimatedVisibility(
+                        visible = fabMenuExpanded,
+                        enter = fadeIn() + scaleIn(initialScale = 0.72f) + slideInVertically { it / 2 },
+                        exit = fadeOut() + scaleOut(targetScale = 0.72f) + slideOutVertically { it / 2 }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    fabMenuExpanded = false
+                                    onTasbeehClick()
+                                }
+                                .testTag("fab_option_tasbeeh")
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xF00B172F),
+                                border = BorderStroke(1.2.dp, Color(0xFFE8BC66)),
+                                shadowElevation = 10.dp
+                            ) {
+                                Text(
+                                    text = "المسبحة والتسبيح",
+                                    color = Color(0xFFFDF8EC),
+                                    fontFamily = BushraFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                                )
+                            }
+                            Surface(
+                                onClick = {
+                                    fabMenuExpanded = false
+                                    onTasbeehClick()
+                                },
+                                shape = CircleShape,
+                                color = Color(0xFF0E1D3B),
+                                border = BorderStroke(1.5.dp, Color(0xFFFFD885)),
+                                shadowElevation = 12.dp,
+                                modifier = Modifier.size(54.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Image(
+                                        painter = painterResource(id = com.example.R.drawable.tasbeeh_bead_amber),
+                                        contentDescription = "المسبحة الإلكترونية",
+                                        modifier = Modifier.size(34.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Option 1: Floating Azkar Clock Timer Button
+                    AnimatedVisibility(
+                        visible = fabMenuExpanded,
+                        enter = fadeIn() + scaleIn(initialScale = 0.78f) + slideInVertically { it / 3 },
+                        exit = fadeOut() + scaleOut(targetScale = 0.78f) + slideOutVertically { it / 3 }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    fabMenuExpanded = false
+                                    onAlarmClick()
+                                }
+                                .testTag("fab_option_alarm")
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                                border = BorderStroke(1.2.dp, IosAmberAccent.copy(alpha = 0.7f)),
+                                shadowElevation = 10.dp
+                            ) {
+                                Text(
+                                    text = "مؤقت ساعة الأذكار",
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontFamily = BushraFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                                )
+                            }
+                            Surface(
+                                onClick = {
+                                    fabMenuExpanded = false
+                                    onAlarmClick()
+                                },
+                                shape = CircleShape,
+                                color = IosAmberAccent,
+                                shadowElevation = 12.dp,
+                                modifier = Modifier.size(54.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Alarm,
+                                        contentDescription = "مؤقت ساعة الأذكار",
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Main Floating (+) Speed-Dial Toggle Button
+                    FloatingActionButton(
+                        onClick = { fabMenuExpanded = !fabMenuExpanded },
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                        shape = CircleShape,
+                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 10.dp),
+                        modifier = Modifier
+                            .size(60.dp)
+                            .testTag("home_speed_dial_fab")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = if (fabMenuExpanded) "إغلاق القائمة" else "خيارات المنبه والتسبيح",
+                            modifier = Modifier
+                                .size(32.dp)
+                                .rotate(fabRotation)
+                        )
+                    }
+                }
             }
-        }
-    ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
+        ) { paddingValues ->
+            Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -194,34 +351,37 @@ fun CategoryListScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .height(50.dp),
+                            .heightIn(min = 56.dp),
                         shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f)),
+                        shadowElevation = 3.dp
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = "Search",
-                                tint = MaterialTheme.colorScheme.secondary
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(24.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             BasicTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.secondary),
                                 modifier = Modifier.fillMaxWidth(),
                                 decorationBox = { innerTextField ->
                                     if (searchQuery.isEmpty()) {
                                         Text(
                                             text = "ابحث عن قسم أو ذكر معين...",
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
                                         )
                                     }
                                     innerTextField()
@@ -242,24 +402,28 @@ fun CategoryListScreen(
                         Card(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(56.dp)
+                                .heightIn(min = 60.dp)
                                 .clickable { onPrayerClick() },
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f)),
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 14.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("🕌", fontSize = 18.sp)
+                                Text("🕌", fontSize = 20.sp)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "مواقيت الصلاة",
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    fontSize = 13.sp
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -268,14 +432,17 @@ fun CategoryListScreen(
                         Card(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(56.dp)
+                                .heightIn(min = 60.dp)
                                 .clickable { onFavoritesClick() },
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f)),
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 14.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -283,14 +450,15 @@ fun CategoryListScreen(
                                     imageVector = Icons.Default.Favorite,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "المفضلة",
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    fontSize = 13.sp
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -343,14 +511,15 @@ fun CategoryListScreen(
                                     searchQuery = "" 
                                 },
                                 shape = RoundedCornerShape(25.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                                border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
+                                color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
+                                border = BorderStroke(1.2.dp, if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f)),
+                                shadowElevation = 2.dp
                             ) {
                                 Text(
                                     text = filterName,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = if (isSelected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 25.dp, vertical = 10.dp)
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 11.dp)
                                 )
                             }
                         }
@@ -360,12 +529,18 @@ fun CategoryListScreen(
                 if (searchQuery.isNotBlank()) {
                     if (matchedCategories.isNotEmpty()) {
                         item {
-                            Text(
-                                text = "الأقسام المطابقة",
-                                color = MaterialTheme.colorScheme.secondary,
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "الأقسام المطابقة",
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                         items(matchedCategories, key = { it.id }) { category ->
                             Column(
@@ -379,19 +554,18 @@ fun CategoryListScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(
-                                        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-                                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
+                                        shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f))
                                     ) {
                                         Text(
                                             text = "باب ${convertToArabicNumerals(category.id.toString())}",
-                                            style = MaterialTheme.typography.labelSmall.copy(
+                                            style = MaterialTheme.typography.labelMedium.copy(
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
                                                 fontFamily = BushraFontFamily
                                             ),
                                             color = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
                                         )
                                     }
                                 }
@@ -519,19 +693,18 @@ fun CategoryListScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(
-                                        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-                                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
+                                        shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f))
                                     ) {
                                         Text(
                                             text = "باب ${convertToArabicNumerals(category.id.toString())}",
-                                            style = MaterialTheme.typography.labelSmall.copy(
+                                            style = MaterialTheme.typography.labelMedium.copy(
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
                                                 fontFamily = BushraFontFamily
                                             ),
                                             color = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
                                         )
                                     }
                                 }
@@ -541,6 +714,24 @@ fun CategoryListScreen(
                     }
                 }
             }
+
+            // Subtle backdrop scrim when floating speed-dial menu is open
+            AnimatedVisibility(
+                visible = fabMenuExpanded,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.42f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { fabMenuExpanded = false }
+                )
+            }
+        }
         }
     }
 }
@@ -680,9 +871,8 @@ fun CategoryItem(category: Category, onClick: () -> Unit) {
                 ) {
                     Text(
                         text = category.displayTitle,
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
                             fontFamily = if (isQuran) QuranFontFamily else BushraFontFamily
                         ),
                         color = Color.White,
@@ -694,12 +884,10 @@ fun CategoryItem(category: Category, onClick: () -> Unit) {
                     
                     Text(
                         text = arSub,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Medium
                         ),
-                        color = Color(0xFFCBD5E1),
+                        color = Color(0xFFE2E8F0),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -708,9 +896,8 @@ fun CategoryItem(category: Category, onClick: () -> Unit) {
 
                     Text(
                         text = engSub,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold
                         ),
                         color = Color(0xFFFCD34D),
                         maxLines = 1,
@@ -865,9 +1052,8 @@ fun SearchResultItem(result: SearchResult, onClick: () -> Unit) {
                 ) {
                     Text(
                         text = result.category.displayTitle,
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
                             fontFamily = if (isQuran) QuranFontFamily else BushraFontFamily
                         ),
                         color = Color.White,
@@ -880,25 +1066,21 @@ fun SearchResultItem(result: SearchResult, onClick: () -> Unit) {
                     if (result.matchedZikr != null) {
                         Text(
                             text = result.matchedZikr.text,
-                            style = MaterialTheme.typography.bodySmall.copy(
+                            style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = if (result.matchedZikr.isQuran) QuranFontFamily else HadithFontFamily,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp,
-                                lineHeight = 20.sp
+                                fontWeight = FontWeight.Medium
                             ),
-                            color = Color(0xFFCBD5E1),
+                            color = Color(0xFFE2E8F0),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     } else {
                         Text(
                             text = arSub,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Medium
                             ),
-                            color = Color(0xFFCBD5E1),
+                            color = Color(0xFFE2E8F0),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -908,9 +1090,8 @@ fun SearchResultItem(result: SearchResult, onClick: () -> Unit) {
 
                     Text(
                         text = engSub,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold
                         ),
                         color = Color(0xFFFCD34D),
                         maxLines = 1,

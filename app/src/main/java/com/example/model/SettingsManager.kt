@@ -20,8 +20,12 @@ class SettingsManager(context: Context) {
     private val _themeMode = MutableStateFlow(resolveLockedThemeMode())
     val themeMode: StateFlow<Int> = _themeMode.asStateFlow()
 
-    private val _textSizeMultiplier = MutableStateFlow(prefs.getFloat("text_size_multiplier", 1.0f))
+    private val _textSizeMultiplier = MutableStateFlow(prefs.getFloat("text_size_multiplier", 1.0f).coerceIn(0.85f, 1.50f))
     val textSizeMultiplier: StateFlow<Float> = _textSizeMultiplier.asStateFlow()
+
+    // Default 0.06f shows the HD wallpaper crisply in both Light & Dark modes; user can adjust 0%..75% in Settings
+    private val _wallpaperOverlayAlpha = MutableStateFlow(prefs.getFloat("wallpaper_overlay_alpha", 0.06f).coerceIn(0f, 0.75f))
+    val wallpaperOverlayAlpha: StateFlow<Float> = _wallpaperOverlayAlpha.asStateFlow()
 
     private val _appBackgroundId = MutableStateFlow(getInitialBackgroundId(context, prefs))
     val appBackgroundId: StateFlow<Int> = _appBackgroundId.asStateFlow()
@@ -37,7 +41,7 @@ class SettingsManager(context: Context) {
         }
     }
 
-    private val _appAccentColorIndex = MutableStateFlow(prefs.getInt("app_accent_color_index", 0)) // 0=Gold, 1=Dark Blue, 2=Light Blue, 3=Red, 4=Green, 5=Gray
+    private val _appAccentColorIndex = MutableStateFlow(prefs.getInt("app_accent_color_index", 0)) // 0=Gold, 1=Emerald, ...
     val appAccentColorIndex: StateFlow<Int> = _appAccentColorIndex.asStateFlow()
 
     private val _autoTurkishAdhanEnabled = MutableStateFlow(prefs.getBoolean("auto_turkish_adhan_enabled", false))
@@ -55,9 +59,13 @@ class SettingsManager(context: Context) {
         if (_themeMode.value != locked) {
             _themeMode.value = locked
         }
-        val savedMultiplier = prefs.getFloat("text_size_multiplier", 1.0f)
+        val savedMultiplier = prefs.getFloat("text_size_multiplier", 1.0f).coerceIn(0.85f, 1.50f)
         if (_textSizeMultiplier.value != savedMultiplier) {
             _textSizeMultiplier.value = savedMultiplier
+        }
+        val savedOverlay = prefs.getFloat("wallpaper_overlay_alpha", 0.06f).coerceIn(0f, 0.75f)
+        if (_wallpaperOverlayAlpha.value != savedOverlay) {
+            _wallpaperOverlayAlpha.value = savedOverlay
         }
         val savedAccent = prefs.getInt("app_accent_color_index", 0)
         if (_appAccentColorIndex.value != savedAccent) {
@@ -82,8 +90,15 @@ class SettingsManager(context: Context) {
     }
 
     fun setTextSizeMultiplier(multiplier: Float) {
-        prefs.edit().putFloat("text_size_multiplier", multiplier).apply()
-        _textSizeMultiplier.value = multiplier
+        val clamped = multiplier.coerceIn(0.85f, 1.50f)
+        prefs.edit().putFloat("text_size_multiplier", clamped).apply()
+        _textSizeMultiplier.value = clamped
+    }
+
+    fun setWallpaperOverlayAlpha(alpha: Float) {
+        val clamped = alpha.coerceIn(0f, 0.75f)
+        prefs.edit().putFloat("wallpaper_overlay_alpha", clamped).apply()
+        _wallpaperOverlayAlpha.value = clamped
     }
 
     fun setAppBackgroundId(resId: Int) {

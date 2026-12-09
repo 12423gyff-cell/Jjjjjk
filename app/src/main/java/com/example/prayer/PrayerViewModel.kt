@@ -295,6 +295,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         } catch (e: Exception) {
             Log.e("PrayerViewModel", "Error scheduling prayer alarms on iqamah change", e)
         }
+        notifyPrayerWidgets()
     }
 
     fun updateAdhanAdjustment(prayerName: String, minutes: Int) {
@@ -313,6 +314,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         } catch (e: Exception) {
             Log.e("PrayerViewModel", "Error scheduling prayer alarms on adhan adjustment change", e)
         }
+        notifyPrayerWidgets()
     }
 
     fun resetAdhanAdjustments() {
@@ -339,6 +341,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         } catch (e: Exception) {
             Log.e("PrayerViewModel", "Error scheduling prayer alarms on reset adjustments", e)
         }
+        notifyPrayerWidgets()
     }
 
     fun updateCalculationMethod(methodId: Int) {
@@ -428,11 +431,25 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     Log.e("PrayerViewModel", "Failed to schedule background prayer alarms", e)
                 }
 
+                // Persist active city label for Home Screen Prayer Widget
+                prefs.edit().putString("active_city_name_ar", cityNameAr).apply()
+
                 updateStateWithTime(System.currentTimeMillis(), cityNameAr)
+                notifyPrayerWidgets()
             } catch (e: Exception) {
                 Log.e("PrayerViewModel", "Error loading prayer times", e)
                 _uiState.value = PrayerUiState.Error("فشل تحميل المواقيت: ${e.localizedMessage}")
             }
+        }
+    }
+
+    private fun notifyPrayerWidgets() {
+        try {
+            val intent = android.content.Intent("com.example.widget.ACTION_PRAYER_SYNC").apply {
+                setPackage(context.packageName)
+            }
+            context.sendBroadcast(intent)
+        } catch (_: Exception) {
         }
     }
 

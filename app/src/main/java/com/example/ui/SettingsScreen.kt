@@ -60,6 +60,7 @@ fun SettingsScreen(
 
     val themeMode by settingsManager.themeMode.collectAsState()
     val textSizeMultiplier by settingsManager.textSizeMultiplier.collectAsState()
+    val wallpaperOverlayAlpha by settingsManager.wallpaperOverlayAlpha.collectAsState()
     val appBackgroundId by settingsManager.appBackgroundId.collectAsState()
     val accentColorIndex by settingsManager.appAccentColorIndex.collectAsState()
     val autoTurkishAdhanEnabled by settingsManager.autoTurkishAdhanEnabled.collectAsState()
@@ -238,9 +239,8 @@ fun SettingsScreen(
                         )
                         Text(
                             text = "حماية التباين مفعلة: ألوان التطبيق ثابتة ولا تتأثر بالوضع الليلي التلقائي للجهاز",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onTertiaryContainer,
-                            lineHeight = 17.sp
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onTertiaryContainer
                         )
                     }
                 }
@@ -449,17 +449,16 @@ fun SettingsScreen(
             }
             val isDarkNow = themeMode != 1
 
-            // 4. Wallpaper Gallery Carousel (Auto-applies harmonized accent color on selection)
+            // 4. Wallpaper Gallery Carousel + Live Wallpaper Clarity / Scrim Slider
             SettingsCardContainer(
                 title = "خلفيات التطبيق عالية الدقة",
                 icon = Icons.Default.Wallpaper
             ) {
                 Text(
-                    text = "اختيار أي خلفية يطبق تلقائياً درجة اللون المتناغمة معها، ويمكنك تعديل اللون يدوياً من الأسفل.",
+                    text = "تظهر الخلفية الآن بوضوح تام في الوضعين النهاري والليلي، ويمكنك ضبط درجة التعتيم الخفيف أدناه حسب راحتك.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                    lineHeight = 19.sp
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                 )
 
                 LazyRow(
@@ -474,7 +473,7 @@ fun SettingsScreen(
 
                         Box(
                             modifier = Modifier
-                                .size(width = 102.dp, height = 142.dp)
+                                .size(width = 108.dp, height = 148.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .border(
                                     width = if (isSelected) 2.5.dp else 1.dp,
@@ -503,7 +502,7 @@ fun SettingsScreen(
                                     .align(Alignment.BottomCenter)
                                     .background(
                                         Brush.verticalGradient(
-                                            listOf(Color.Transparent, Color(0xD9060E16))
+                                            listOf(Color.Transparent, Color(0xE6060E16))
                                         )
                                     )
                                     .padding(horizontal = 6.dp, vertical = 7.dp)
@@ -551,6 +550,97 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                HorizontalDivider(
+                    color = colors.outlineVariant,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                )
+
+                // Wallpaper Scrim / Clarity Slider (0% = 100% pure crisp wallpaper, up to 75%)
+                val scrimPercent = (wallpaperOverlayAlpha * 100f).toInt()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "طبقة التعتيم فوق الخلفية",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.secondaryContainer
+                        ) {
+                            Text(
+                                text = if (scrimPercent == 0) "خلفية صافية 100%" else "$scrimPercent%",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Slider(
+                        value = wallpaperOverlayAlpha,
+                        onValueChange = { settingsManager.setWallpaperOverlayAlpha(it) },
+                        valueRange = 0f..0.75f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("wallpaper_overlay_slider"),
+                        colors = SliderDefaults.colors(
+                            thumbColor = colors.secondary,
+                            activeTrackColor = colors.secondary,
+                            inactiveTrackColor = colors.outlineVariant
+                        )
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val presets = listOf(
+                            0.0f to "صافية",
+                            0.08f to "واضحة",
+                            0.25f to "هادئة",
+                            0.50f to "مظللة"
+                        )
+                        presets.forEach { (alphaVal, label) ->
+                            val isPresetSelected = kotlin.math.abs(wallpaperOverlayAlpha - alphaVal) < 0.04f
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { settingsManager.setWallpaperOverlayAlpha(alphaVal) }
+                                    .testTag("wallpaper_scrim_preset_${(alphaVal * 100).toInt()}"),
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isPresetSelected) colors.secondary else colors.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isPresetSelected) colors.secondary else colors.outlineVariant
+                                )
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isPresetSelected) colors.onSecondary else colors.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // 5. Eye-Friendly Wallpaper-Harmonized Color Swatches
@@ -559,11 +649,10 @@ fun SettingsScreen(
                 icon = Icons.Default.Palette
             ) {
                 Text(
-                    text = "درجات ألوان هادئة مشتقة من خلفيات التطبيق لتمنحك تناسقاً مريحاً دون إجهاد للعين.",
+                    text = "درجات ألوان هادئة مشتقة من خلفيات التطبيق لتمنحك تناسقاً مريحاً وتلون حلقة العداد والبطاقات تلقائياً.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                    lineHeight = 19.sp
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                 )
 
                 LazyRow(
@@ -581,7 +670,7 @@ fun SettingsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier
-                                .width(78.dp)
+                                .width(86.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(
                                     if (selected) colors.secondaryContainer.copy(alpha = 0.70f)
@@ -640,7 +729,7 @@ fun SettingsScreen(
                                 ) {
                                     Text(
                                         text = "متناغم",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.secondary,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
@@ -652,50 +741,100 @@ fun SettingsScreen(
                 }
             }
 
-            // 6. Font Size & Dual-Font Live Preview
+            // 6. Unified Font Size Slider & Quick Presets (Scales ALL app UI + Azkar + Settings)
             SettingsCardContainer(
-                title = "حجم الخط ومعاينة الخطوط",
+                title = "حجم الخط في كامل التطبيق والأذكار",
                 icon = Icons.Default.FormatSize
             ) {
-                val sizes = listOf(
-                    1.0f to "عادي 100%",
-                    1.2f to "كبير 120%",
-                    1.4f to "كبير جداً 140%"
-                )
-
-                Row(
+                val fontPercent = (textSizeMultiplier * 100f).toInt()
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    sizes.forEach { (multiplier, label) ->
-                        val isSelected = textSizeMultiplier == multiplier
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "يكبّر أسماء الأذكار والإعدادات والنصوص معاً",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 46.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { settingsManager.setTextSizeMultiplier(multiplier) }
-                                .testTag("font_size_${(multiplier * 100).toInt()}"),
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) colors.secondary else colors.surfaceContainerLow,
-                            contentColor = if (isSelected) colors.onSecondary else colors.onSurface,
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (isSelected) colors.secondary else colors.outlineVariant
-                            )
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.secondaryContainer
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
+                            Text(
+                                text = "$fontPercent%",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Slider(
+                        value = textSizeMultiplier,
+                        onValueChange = { settingsManager.setTextSizeMultiplier(it) },
+                        valueRange = 0.85f..1.50f,
+                        steps = 12,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("font_size_slider"),
+                        colors = SliderDefaults.colors(
+                            thumbColor = colors.secondary,
+                            activeTrackColor = colors.secondary,
+                            inactiveTrackColor = colors.outlineVariant
+                        )
+                    )
+
+                    val sizes = listOf(
+                        0.9f to "متوسط",
+                        1.0f to "واضح",
+                        1.2f to "كبير",
+                        1.4f to "كبير جداً"
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        sizes.forEach { (multiplier, label) ->
+                            val isSelected = kotlin.math.abs(textSizeMultiplier - multiplier) < 0.04f
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { settingsManager.setTextSizeMultiplier(multiplier) }
+                                    .testTag("font_size_${(multiplier * 100).toInt()}"),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) colors.secondary else colors.surfaceContainerLow,
+                                contentColor = if (isSelected) colors.onSecondary else colors.onSurface,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (isSelected) colors.secondary else colors.outlineVariant
                                 )
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -720,15 +859,14 @@ fun SettingsScreen(
                         Text(
                             text = "﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾",
                             fontFamily = QuranFontFamily,
-                            fontSize = (20f * textSizeMultiplier).sp,
-                            lineHeight = (32f * textSizeMultiplier).sp,
+                            fontSize = (22f * textSizeMultiplier).sp,
+                            lineHeight = (36f * textSizeMultiplier).sp,
                             color = colors.secondary,
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "معاينة خط واجهة التطبيق والأذكار بالحجم المختار",
-                            fontFamily = BushraFontFamily,
-                            fontSize = (14f * textSizeMultiplier).sp,
+                            text = "معاينة خط واجهة التطبيق وأسماء الأذكار بالحجم المختار",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurface,
                             textAlign = TextAlign.Center
                         )
@@ -833,23 +971,29 @@ private fun SettingsCardContainer(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 6.dp)
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = colors.surface.copy(alpha = 0.90f),
+            border = BorderStroke(1.dp, colors.secondary.copy(alpha = 0.30f))
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = colors.secondary,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = colors.onBackground
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.secondary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface
+                )
+            }
         }
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -1028,8 +1172,7 @@ private fun SettingsToggleRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    lineHeight = 20.sp
+                    color = colors.onSurfaceVariant
                 )
             }
         }

@@ -110,6 +110,13 @@ object AlarmRepository {
             android.util.Log.d("HISN_ALARM", "TRACE: Calling AlarmScheduler.scheduleOrCancel for alarmId: ${it.id}")
             AlarmScheduler.scheduleOrCancel(context, it) 
         }
+        try {
+            val syncIntent = android.content.Intent("com.example.widget.ACTION_ALARM_SYNC").apply {
+                setPackage(context.packageName)
+            }
+            context.sendBroadcast(syncIntent)
+        } catch (_: Exception) {
+        }
     }
 
     fun addAlarm(context: Context, alarm: AlarmItem) {

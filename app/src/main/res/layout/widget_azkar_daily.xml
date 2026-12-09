@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_azkar_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl">
+
+    <!-- High-DPI rendered calligraphy Azkar card matching exact widget dimensions -->
+    <ImageView
+        android:id="@+id/widget_azkar_card_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_azkar_label"
+        android:scaleType="fitXY" />
+
+    <!-- Subtle top-left refresh button to cycle to another random Zikr -->
+    <TextView
+        android:id="@+id/widget_azkar_refresh_btn"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="12dp"
+        android:background="@drawable/widget_btn_surface_pill"
+        android:gravity="center"
+        android:minWidth="38dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:text="↻ ذكر آخر"
+        android:textColor="#FFF7E2"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+</FrameLayout>
