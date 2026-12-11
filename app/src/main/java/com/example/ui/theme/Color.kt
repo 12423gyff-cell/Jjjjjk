@@ -2,70 +2,55 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Explicit, high-contrast Light Palette (Warm Parchment & Deep Navy Ink)
-val md_theme_light_primary = Color(0xFF16324A)
-val md_theme_light_onPrimary = Color(0xFFFFFFFF)
-val md_theme_light_primaryContainer = Color(0xFFD6E9FA)
-val md_theme_light_onPrimaryContainer = Color(0xFF0A1D2E)
-val md_theme_light_secondary = Color(0xFF9A6B00)
-val md_theme_light_onSecondary = Color(0xFFFFFFFF)
-val md_theme_light_secondaryContainer = Color(0xFFFDF0CC)
-val md_theme_light_onSecondaryContainer = Color(0xFF3A2700)
-val md_theme_light_tertiary = Color(0xFF1B5E4A)
-val md_theme_light_onTertiary = Color(0xFFFFFFFF)
-val md_theme_light_tertiaryContainer = Color(0xFFD2F3E7)
-val md_theme_light_onTertiaryContainer = Color(0xFF072B20)
-val md_theme_light_background = Color(0xFFF8F4EC)
-val md_theme_light_onBackground = Color(0xFF14212E)
-val md_theme_light_surface = Color(0xFFFFFFFF)
-val md_theme_light_onSurface = Color(0xFF14212E)
-val md_theme_light_surfaceVariant = Color(0xFFEDE6D8)
-val md_theme_light_onSurfaceVariant = Color(0xFF435364)
-val md_theme_light_surfaceContainerLowest = Color(0xFFFFFFFF)
-val md_theme_light_surfaceContainerLow = Color(0xFFFAF6EE)
-val md_theme_light_surfaceContainer = Color(0xFFF3ECE0)
-val md_theme_light_surfaceContainerHigh = Color(0xFFEBE3D4)
-val md_theme_light_surfaceContainerHighest = Color(0xFFE2D8C7)
-val md_theme_light_outline = Color(0xFF8B7D65)
-val md_theme_light_outlineVariant = Color(0xFFD8CEBC)
-val md_theme_light_inverseSurface = Color(0xFF1A2836)
-val md_theme_light_inverseOnSurface = Color(0xFFF8FAFC)
-val md_theme_light_error = Color(0xFFB91C1C)
-val md_theme_light_onError = Color(0xFFFFFFFF)
-val md_theme_light_errorContainer = Color(0xFFFEE2E2)
-val md_theme_light_onErrorContainer = Color(0xFF7F1D1D)
-val md_theme_light_scrim = Color(0xFF000000)
+// Primary Luxury Islamic Palette — Midnight Royal Navy & Warm Antique Gold & Parchment Ivory
+val DeepNavy = Color(0xFF0A1428)
+val NavySurface = Color(0xFF111F3B)
+val NavyCard = Color(0xFF17284B)
+val NavyElevated = Color(0xFF1F335C)
 
-// Explicit, high-contrast Dark Palette (Deep Spiritual Midnight Navy & Luminous Gold)
-val md_theme_dark_primary = Color(0xFF8BCEFF)
-val md_theme_dark_onPrimary = Color(0xFF032A40)
-val md_theme_dark_primaryContainer = Color(0xFF113E5A)
-val md_theme_dark_onPrimaryContainer = Color(0xFFD8EEFF)
-val md_theme_dark_secondary = Color(0xFFF3CA6C)
-val md_theme_dark_onSecondary = Color(0xFF2B1E00)
-val md_theme_dark_secondaryContainer = Color(0xFF473409)
-val md_theme_dark_onSecondaryContainer = Color(0xFFFFECC2)
-val md_theme_dark_tertiary = Color(0xFF6EE7B7)
-val md_theme_dark_onTertiary = Color(0xFF053322)
-val md_theme_dark_tertiaryContainer = Color(0xFF114B36)
-val md_theme_dark_onTertiaryContainer = Color(0xFFCFFAEA)
-val md_theme_dark_background = Color(0xFF0B131C)
-val md_theme_dark_onBackground = Color(0xFFF4F7FA)
-val md_theme_dark_surface = Color(0xFF13202D)
-val md_theme_dark_onSurface = Color(0xFFF4F7FA)
-val md_theme_dark_surfaceVariant = Color(0xFF1D2E3F)
-val md_theme_dark_onSurfaceVariant = Color(0xFFB8C7D6)
-val md_theme_dark_surfaceContainerLowest = Color(0xFF080F16)
-val md_theme_dark_surfaceContainerLow = Color(0xFF101B26)
-val md_theme_dark_surfaceContainer = Color(0xFF162433)
-val md_theme_dark_surfaceContainerHigh = Color(0xFF1D2F42)
-val md_theme_dark_surfaceContainerHighest = Color(0xFF253A50)
-val md_theme_dark_outline = Color(0xFF627588)
-val md_theme_dark_outlineVariant = Color(0xFF2A3E52)
-val md_theme_dark_inverseSurface = Color(0xFFF4F7FA)
-val md_theme_dark_inverseOnSurface = Color(0xFF13202D)
-val md_theme_dark_error = Color(0xFFF87171)
-val md_theme_dark_onError = Color(0xFF450A0A)
-val md_theme_dark_errorContainer = Color(0xFF7F1D1D)
-val md_theme_dark_onErrorContainer = Color(0xFFFEE2E2)
-val md_theme_dark_scrim = Color(0xFF000000)
+val ParchmentCream = Color(0xFFFBF7EE)
+val ParchmentSurface = Color(0xFFF4ECDC)
+val ParchmentCard = Color(0xFFFFFCF5)
+val InkEspresso = Color(0xFF1A1E2E)
+val InkMuted = Color(0xFF565D72)
+
+val AntiqueGold = Color(0xFFD4AF37)
+val WarmGold = Color(0xFFE6C668)
+val DeepGold = Color(0xFF9C7A1F)
+val SoftGoldBg = Color(0x22D4AF37)
+
+val EmeraldAccent = Color(0xFF147A5E)
+val EmeraldLight = Color(0xFF22A681)
+val CrimsonAccent = Color(0xFF8B1E3F)
+val SoftCreamText = Color(0xFFF4EFE4)
+val SoftSlateText = Color(0xFFB5C0D8)
+
+enum class AppColorHarmony(
+    val id: String,
+    val arabicName: String,
+    val primaryDark: Color,
+    val primaryLight: Color,
+    val accent: Color
+) {
+    ROYAL_NAVY_GOLD(
+        id = "royal_navy_gold",
+        arabicName = "كحلي ملكي وذهبي",
+        primaryDark = AntiqueGold,
+        primaryLight = Color(0xFF16325B),
+        accent = AntiqueGold
+    ),
+    EMERALD_SANCTUARY(
+        id = "emerald_sanctuary",
+        arabicName = "زمردي وذهبي",
+        primaryDark = Color(0xFF39C69B),
+        primaryLight = Color(0xFF0E5E4B),
+        accent = Color(0xFFD9B24C)
+    ),
+    CRIMSON_MIHRAB(
+        id = "crimson_mihrab",
+        arabicName = "عنابي ومذهب",
+        primaryDark = Color(0xFFE3A857),
+        primaryLight = Color(0xFF7A1C37),
+        accent = Color(0xFFD4AF37)
+    )
+}

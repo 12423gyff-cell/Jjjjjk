@@ -1,1583 +1,808 @@
 package com.example.ui
 
 import android.Manifest
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.location.Geocoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.content.ContextCompat
 import com.example.R
-import com.example.prayer.CityInfo
-import com.example.prayer.CompassQuality
-import com.example.prayer.CountryInfo
-import com.example.prayer.LocationEngine
-import com.example.prayer.PrayerState
-import com.example.prayer.PrayerUiState
-import com.example.prayer.PrayerViewModel
-import com.example.prayer.QiblaEngine
-import com.example.prayer.rememberCompassOrientation
-import com.example.ui.theme.QuranFontFamily
-import kotlinx.coroutines.launch
+import com.example.prayer.ARAB_CITIES
+import com.example.prayer.CityPreset
+import com.example.prayer.PrayerAudioPlayer
+import com.example.prayer.PrayerCalculator
+import com.example.prayer.PrayerEntry
+import com.example.prayer.rememberCompassAzimuth
+import com.example.ui.theme.AntiqueGold
+import com.google.android.gms.location.LocationServices
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
-@OptIn(ExperimentalMaterial3Api::class)
+enum class MosqueBoardTheme(
+    val id: String,
+    val arabicName: String,
+    val drawableRes: Int,
+    val isLightSurface: Boolean,
+    val accentGold: Color
+) {
+    ROYAL_BLUE(
+        "royal_blue",
+        "الأزرق الملكي",
+        R.drawable.img_mosque_board_royal_blue_1796837409539,
+        false,
+        Color(0xFFF3D57B)
+    ),
+    EMERALD_TEAL(
+        "emerald_teal",
+        "الزمردي المذهب",
+        R.drawable.img_mosque_board_emerald_teal_1796837411336,
+        false,
+        Color(0xFFF5D87E)
+    ),
+    CRIMSON_GOLD(
+        "crimson_gold",
+        "العنابي الملكي",
+        R.drawable.img_mosque_board_crimson_gold_1796837411752,
+        false,
+        Color(0xFFF7DC88)
+    ),
+    MIDNIGHT_BLACK(
+        "midnight_black",
+        "الأسود الفاخر",
+        R.drawable.img_mosque_board_midnight_black_1796837415801,
+        false,
+        Color(0xFFE6C668)
+    ),
+    IVORY_GOLD(
+        "ivory_gold",
+        "الأبيض العاجي",
+        R.drawable.img_mosque_board_ivory_gold_1796837415784,
+        true,
+        Color(0xFF9C7A1F)
+    );
+
+    companion object {
+        fun forPrayerKey(key: String): MosqueBoardTheme = when (key) {
+            "fajr" -> ROYAL_BLUE
+            "sunrise", "dhuhr" -> IVORY_GOLD
+            "asr" -> EMERALD_TEAL
+            "maghrib" -> CRIMSON_GOLD
+            else -> MIDNIGHT_BLACK
+        }
+
+        fun fromId(id: String): MosqueBoardTheme? = entries.firstOrNull { it.id == id }
+    }
+}
+
+@SuppressLint("MissingPermission")
 @Composable
 fun PrayerTimesScreen(
-    onBackClick: () -> Unit,
-    viewModel: PrayerViewModel = viewModel()
+    state: MainAppState,
+    onSelectCity: (CityPreset) -> Unit,
+    onUpdateCoordinates: (String, Double, Double) -> Unit,
+    onUpdateIqamahOffset: (String, Int) -> Unit,
+    onSetMosqueThemeMode: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val locationEngine = remember { LocationEngine(context) }
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    var isAudioPlaying by remember { mutableStateOf(PrayerAudioPlayer.isPlaying()) }
+    var showCityDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
+    var showQiblaDialog by remember { mutableStateOf(false) }
+    var editingIqamahPrayer by remember { mutableStateOf<PrayerEntry?>(null) }
 
-    val uiState by viewModel.uiState.collectAsState()
-    val selectedCity by viewModel.selectedCity.collectAsState()
-    val selectedCountry by viewModel.selectedCountry.collectAsState()
-    val iqamahDurations by viewModel.iqamahDurations.collectAsState()
-    val adhanAdjustments by viewModel.adhanAdjustments.collectAsState()
-    val useGps by viewModel.useGps.collectAsState()
-    val playingAudio by viewModel.currentPlayingAudio.collectAsState()
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            isAudioPlaying = PrayerAudioPlayer.isPlaying()
+            delay(1000L)
+        }
+    }
 
-    var showPrayerSettingsDialog by remember { mutableStateOf(false) }
-    var isFetchingGps by remember { mutableStateOf(false) }
-    var mosqueTheme by remember { mutableStateOf(MosqueBoardTheme.loadSaved(context)) }
-
-    val colors = MaterialTheme.colorScheme
-
-    fun triggerGpsLookup() {
-        scope.launch {
-            isFetchingGps = true
-            try {
-                val loc = locationEngine.getCurrentLocation() ?: locationEngine.getLastKnownLocation()
-                if (loc != null) {
-                    viewModel.enableGps(loc.latitude, loc.longitude, loc.accuracy)
-                    Toast.makeText(context, "تم تحديد موقعك بدقة عبر GPS", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "تعذر الحصول على الموقع، تأكد من تفعيل GPS", Toast.LENGTH_SHORT).show()
+    fun fetchGpsLocation() {
+        val fused = LocationServices.getFusedLocationProviderClient(context)
+        fused.lastLocation.addOnSuccessListener { loc ->
+            if (loc != null) {
+                val cityLabel = try {
+                    @Suppress("DEPRECATION")
+                    val list = Geocoder(context, Locale("ar")).getFromLocation(loc.latitude, loc.longitude, 1)
+                    list?.firstOrNull()?.locality
+                        ?: list?.firstOrNull()?.adminArea
+                        ?: "موقعي الحالي"
+                } catch (_: Exception) {
+                    "موقعي الحالي"
                 }
-            } catch (e: Exception) {
-                Toast.makeText(context, "حدث خطأ أثناء تحديد الموقع", Toast.LENGTH_SHORT).show()
-            } finally {
-                isFetchingGps = false
+                onUpdateCoordinates(cityLabel, loc.latitude, loc.longitude)
             }
         }
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted) {
-            triggerGpsLookup()
-        } else {
-            Toast.makeText(context, "يرجى منح إذن الموقع لتحديد مواقيت مدينتك تلقائياً", Toast.LENGTH_SHORT).show()
-        }
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) fetchGpsLocation()
     }
 
-    if (showPrayerSettingsDialog) {
-        PrayerAdjustmentsSettingsDialog(
-            viewModel = viewModel,
-            onDismiss = { showPrayerSettingsDialog = false }
+    val schedule = state.prayerSchedule
+    val activeKey = if (schedule != null) PrayerCalculator.currentPrayerKey(schedule, now.toLocalTime()) else "fajr"
+    val boardTheme = remember(state.mosqueThemeMode, activeKey) {
+        if (state.mosqueThemeMode == "auto") MosqueBoardTheme.forPrayerKey(activeKey)
+        else MosqueBoardTheme.fromId(state.mosqueThemeMode) ?: MosqueBoardTheme.forPrayerKey(activeKey)
+    }
+
+    val textPrimary = if (boardTheme.isLightSurface) Color(0xFF1A1E2E) else Color.White
+    val textSecondary = if (boardTheme.isLightSurface) Color(0xFF475066) else Color(0xFFDDE5F4)
+    val panelBg = if (boardTheme.isLightSurface) Color(0xDDFBF7EE) else Color(0xAA081122)
+    val rowBg = if (boardTheme.isLightSurface) Color(0xCCFFFFFF) else Color(0x880D1B34)
+
+    val (countdownLabel, countdownSec) = if (schedule != null) {
+        PrayerCalculator.determineNextEvent(schedule, now)
+    } else {
+        "مواقيت الصلاة" to 0L
+    }
+    val cdHours = countdownSec / 3600
+    val cdMins = (countdownSec % 3600) / 60
+    val cdSecs = countdownSec % 60
+    val countdownFormatted = String.format(Locale.US, "%02d:%02d:%02d", cdHours, cdMins, cdSecs)
+
+    val liveClockText = remember(now) {
+        val t = now.toLocalTime()
+        val h12 = when {
+            t.hour == 0 -> 12
+            t.hour > 12 -> t.hour - 12
+            else -> t.hour
+        }
+        String.format(Locale.US, "%02d:%02d:%02d", h12, t.minute, t.second)
+    }
+    val amPm = if (now.hour < 12) "ص" else "م"
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // High-resolution Mosque Board Background
+        Image(
+            painter = painterResource(id = boardTheme.drawableRes),
+            contentDescription = "لوحة مواقيت الصلاة للمسجد",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
         )
-    }
-
-    BackHandler(onBack = onBackClick)
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = "مواقيت الصلاة",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.onSurface
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier.testTag("prayer_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "رجوع",
-                            tint = colors.onSurface
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { viewModel.refresh() },
-                        modifier = Modifier.testTag("prayer_refresh_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "تحديث المواقيت",
-                            tint = colors.onSurface
-                        )
-                    }
-                    IconButton(
-                        onClick = { showPrayerSettingsDialog = true },
-                        modifier = Modifier.testTag("prayer_settings_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Tune,
-                            contentDescription = "إعدادات الحساب والدقائق",
-                            tint = colors.secondary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = colors.surface.copy(alpha = 0.90f),
-                    titleContentColor = colors.onSurface,
-                    navigationIconContentColor = colors.onSurface,
-                    actionIconContentColor = colors.onSurface
-                )
-            )
-        }
-    ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .widthIn(max = 640.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // 1. Live Audio Banner (when Adhan or Iqamah is playing)
-            AnimatedVisibility(visible = playingAudio != null) {
-                playingAudio?.let { audio ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = colors.errorContainer,
-                        border = BorderStroke(1.dp, colors.error.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.VolumeUp,
-                                    contentDescription = null,
-                                    tint = colors.onErrorContainer
-                                )
-                                Text(
-                                    text = if (audio.isAdhan) {
-                                        "يرتفع الآن أذان ${audio.prayerName}"
-                                    } else {
-                                        "ترتفع الآن إقامة ${audio.prayerName}"
-                                    },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.onErrorContainer
-                                )
-                            }
-                            Button(
-                                onClick = { viewModel.stopAudio() },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = colors.error,
-                                    contentColor = colors.onError
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.testTag("stop_prayer_audio_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Stop,
-                                    contentDescription = "إيقاف الصوت",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("إيقاف", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. Location & Calculation Engine Control Card
-            LocationControlCard(
-                selectedCountry = selectedCountry,
-                selectedCity = selectedCity,
-                countries = viewModel.countries,
-                citiesForCountry = remember(selectedCountry) {
-                    viewModel.allCities.filter { it.countryCode == selectedCountry.countryCode }
-                },
-                useGps = useGps,
-                isFetchingGps = isFetchingGps,
-                activeLocationLabel = (uiState as? PrayerUiState.Success)?.selectedCityNameAr ?: selectedCity.nameAr,
-                methodName = (uiState as? PrayerUiState.Success)?.calculationMethodName ?: "",
-                onSelectCountry = { viewModel.selectCountry(it) },
-                onSelectCity = { viewModel.selectCity(it) },
-                onToggleGps = {
-                    if (useGps) {
-                        viewModel.disableGps()
-                    } else if (locationEngine.hasLocationPermission()) {
-                        triggerGpsLookup()
+                .background(
+                    if (boardTheme.isLightSurface) {
+                        Brush.verticalGradient(listOf(Color(0x55FFFDF7), Color(0xAAFAF3E3)))
                     } else {
-                        locationPermissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
-                            )
-                        )
+                        Brush.verticalGradient(listOf(Color(0x77050B18), Color(0xCC060D1E)))
                     }
-                },
-                onOpenMethodSettings = { showPrayerSettingsDialog = true }
-            )
+                )
+        )
 
-            // 3. Main Content by UI State
-            when (val state = uiState) {
-                is PrayerUiState.Loading -> {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        color = colors.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, colors.outlineVariant)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            CircularProgressIndicator(color = colors.secondary)
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                text = "جاري حساب المواقيت الفلكية بدقة...",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.onSurface
-                            )
-                        }
-                    }
-                }
-
-                is PrayerUiState.Error -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        color = colors.errorContainer,
-                        border = BorderStroke(1.dp, colors.error.copy(alpha = 0.4f))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ErrorOutline,
-                                contentDescription = null,
-                                tint = colors.onErrorContainer,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Text(
-                                text = state.message,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.onErrorContainer,
-                                textAlign = TextAlign.Center
-                            )
-                            Button(
-                                onClick = { viewModel.refresh() },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = colors.error,
-                                    contentColor = colors.onError
-                                )
-                            ) {
-                                Text("إعادة المحاولة")
-                            }
-                        }
-                    }
-                }
-
-                is PrayerUiState.Success -> {
-                    // Authentic Multi-Theme Mosque Clock Board (Mihrab arch, live clock, Iqamah countdown & 3-column schedule)
-                    MosqueClockPrayerBoard(
-                        state = state,
-                        iqamahDurations = iqamahDurations,
-                        selectedTheme = mosqueTheme,
-                        onSelectTheme = { chosen ->
-                            mosqueTheme = chosen
-                            MosqueBoardTheme.save(context, chosen)
-                        },
-                        onOpenSettings = { showPrayerSettingsDialog = true }
-                    )
-
-                    // Sunnah Night Times Card (Adhan2 SunnahTimes)
-                    SunnahNightTimesCard(
-                        midnight = state.timings.midnight,
-                        lastThird = state.timings.lastThird
-                    )
-
-                    // Interactive Qibla Compass Card (Adhan2 Qibla)
-                    QiblaCompassCard(
-                        latitude = state.latitude,
-                        longitude = state.longitude,
-                        trueQiblaBearing = state.trueQiblaBearing,
-                        cityName = state.selectedCityNameAr
-                    )
-
-                    // Quick Audio Preview Row
-                    QuickAudioPreviewCard(
-                        isAdhanPlaying = playingAudio?.isAdhan == true,
-                        isIqamahPlaying = playingAudio != null && playingAudio?.isAdhan == false,
-                        onPlayAdhan = { viewModel.playAdhanPreview() },
-                        onPlayIqamah = { viewModel.playIqamahPreview() },
-                        onStop = { viewModel.stopAudio() }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(92.dp))
-        }
-    }
-}
-
-@Composable
-private fun LocationControlCard(
-    selectedCountry: CountryInfo,
-    selectedCity: CityInfo,
-    countries: List<CountryInfo>,
-    citiesForCountry: List<CityInfo>,
-    useGps: Boolean,
-    isFetchingGps: Boolean,
-    activeLocationLabel: String,
-    methodName: String,
-    onSelectCountry: (CountryInfo) -> Unit,
-    onSelectCity: (CityInfo) -> Unit,
-    onToggleGps: () -> Unit,
-    onOpenMethodSettings: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    var countryExpanded by remember { mutableStateOf(false) }
-    var cityExpanded by remember { mutableStateOf(false) }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = colors.surface.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        shadowElevation = 2.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top Row: Active Location + GPS Toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            // Top Controls: City + GPS + Qibla + Theme Switcher
+            item {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = CircleShape,
-                        color = colors.secondaryContainer,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (useGps) Icons.Default.MyLocation else Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = colors.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Column {
-                        Text(
-                            text = activeLocationLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (useGps) "تحديد تلقائي عبر GPS" else "${selectedCountry.nameAr} • ${selectedCity.nameAr}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                FilledTonalButton(
-                    onClick = onToggleGps,
-                    enabled = !isFetchingGps,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = if (useGps) colors.tertiary else colors.surfaceContainerHigh,
-                        contentColor = if (useGps) colors.onTertiary else colors.onSurface
-                    ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .heightIn(min = 42.dp)
-                        .testTag("gps_toggle_button")
-                ) {
-                    if (isFetchingGps) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = colors.onSurface
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.GpsFixed,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (useGps) "GPS مفعل" else "موقعي",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            // Manual Country & City Dropdowns
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Country Picker
-                Box(modifier = Modifier.weight(1f)) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { countryExpanded = true }
-                            .testTag("country_dropdown_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.surfaceContainerLow,
-                        border = BorderStroke(1.dp, colors.outlineVariant)
+                        onClick = { showCityDialog = true },
+                        shape = RoundedCornerShape(50),
+                        color = panelBg,
+                        border = BorderStroke(1.dp, boardTheme.accentGold.copy(alpha = 0.6f)),
+                        modifier = Modifier.testTag("prayer_city_selector")
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "الدولة",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.onSurfaceVariant
-                                )
-                                Text(
-                                    text = selectedCountry.nameAr,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "اختر الدولة",
-                                tint = colors.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    DropdownMenu(
-                        expanded = countryExpanded,
-                        onDismissRequest = { countryExpanded = false },
-                        containerColor = colors.surfaceContainerHigh
-                    ) {
-                        countries.forEach { country ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = country.nameAr,
-                                        color = if (country.countryCode == selectedCountry.countryCode) colors.secondary else colors.onSurface,
-                                        fontWeight = if (country.countryCode == selectedCountry.countryCode) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
-                                onClick = {
-                                    countryExpanded = false
-                                    onSelectCountry(country)
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // City Picker
-                Box(modifier = Modifier.weight(1f)) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { cityExpanded = true }
-                            .testTag("city_dropdown_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.surfaceContainerLow,
-                        border = BorderStroke(1.dp, colors.outlineVariant)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "المدينة",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.onSurfaceVariant
-                                )
-                                Text(
-                                    text = selectedCity.nameAr,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "اختر المدينة",
-                                tint = colors.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    DropdownMenu(
-                        expanded = cityExpanded,
-                        onDismissRequest = { cityExpanded = false },
-                        containerColor = colors.surfaceContainerHigh
-                    ) {
-                        citiesForCountry.forEach { city ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = city.nameAr,
-                                        color = if (city.nameEn == selectedCity.nameEn) colors.secondary else colors.onSurface,
-                                        fontWeight = if (city.nameEn == selectedCity.nameEn) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
-                                onClick = {
-                                    cityExpanded = false
-                                    onSelectCity(city)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Active Adhan2 Method Chip
-            if (methodName.isNotBlank()) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onOpenMethodSettings),
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.surfaceContainer,
-                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = colors.secondary,
-                                modifier = Modifier.size(16.dp)
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = "المدينة",
+                                tint = boardTheme.accentGold,
+                                modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "المعيار الفلكي: $methodName",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = state.cityName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = textPrimary
                             )
                         }
-                        Text(
-                            text = "تغيير",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.secondary
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PrayerHeroCountdownCard(
-    state: PrayerUiState.Success,
-    bgIndex: Int,
-    onCycleBg: () -> Unit
-) {
-    val bgDrawables = listOf(R.drawable.bg_prayer_1, R.drawable.bg_prayer_2, R.drawable.bg_prayer_3)
-    val selectedBg = bgDrawables[bgIndex % bgDrawables.size]
-    val countdown = state.countdownState
-
-    // Fixed dark atmospheric palette ONLY inside the photographic mosque hero banner
-    val heroTextPrimary = Color(0xFFFDFBF7)
-    val heroTextMuted = Color(0xFFD6E0EA)
-    val heroGold = Color(0xFFF3CA6C)
-    val heroEmerald = Color(0xFF6EE7B7)
-
-    val statusTitle = when (countdown.state) {
-        PrayerState.IQAMAH -> "المتبقي لإقامة صلاة ${countdown.currentPrayerName}"
-        PrayerState.PRAYING -> "صلاة ${countdown.currentPrayerName}"
-        PrayerState.COUNTDOWN -> "المتبقي لأذان ${countdown.nextPrayerName}"
-    }
-
-    val badgeColor = when (countdown.state) {
-        PrayerState.IQAMAH -> heroEmerald
-        PrayerState.PRAYING -> heroEmerald
-        PrayerState.COUNTDOWN -> heroGold
-    }
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .clickable(onClick = onCycleBg),
-        shape = RoundedCornerShape(26.dp),
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, heroGold.copy(alpha = 0.35f))
-    ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Image(
-                painter = painterResource(id = selectedBg),
-                contentDescription = "خلفية المسجد",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-            )
-            // Deep explicit atmospheric scrim ensuring crisp legibility in both Light and Dark themes
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF07111A).copy(alpha = 0.72f),
-                                Color(0xFF0A1826).copy(alpha = 0.80f),
-                                Color(0xFF050D15).copy(alpha = 0.90f)
-                            )
-                        )
-                    )
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Top Row: Hijri Date + Live Time Pill
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = state.timings.hijriDate,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = heroGold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = state.timings.gregorianDate,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = heroTextMuted
-                        )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF0F2233).copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, heroGold.copy(alpha = 0.35f))
-                    ) {
-                        Text(
-                            text = state.currentTime,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = heroTextPrimary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-
-                // Status Chip
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = badgeColor.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.5f))
-                ) {
-                    Text(
-                        text = statusTitle,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeColor,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
-                    )
-                }
-
-                // Countdown Timer
-                Text(
-                    text = countdown.countdownText,
-                    fontSize = if (countdown.state == PrayerState.PRAYING) 32.sp else 44.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = heroTextPrimary,
-                    letterSpacing = 1.5.sp,
-                    textAlign = TextAlign.Center
-                )
-
-                // Quranic Verse in Khalid Art Font
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF0D1D2B).copy(alpha = 0.70f),
-                    border = BorderStroke(1.dp, heroGold.copy(alpha = 0.22f))
-                ) {
-                    Text(
-                        text = "﴿ إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا ﴾",
-                        fontFamily = QuranFontFamily,
-                        fontSize = 18.sp,
-                        lineHeight = 30.sp,
-                        color = heroGold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-private data class PrayerRowItem(
-    val name: String,
-    val time24: String,
-    val icon: ImageVector,
-    val hasIqamah: Boolean
-)
-
-@Composable
-private fun PrayerScheduleCard(
-    state: PrayerUiState.Success,
-    iqamahDurations: Map<String, Int>,
-    adhanAdjustments: Map<String, Int>,
-    onOpenSettings: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    val timings = state.timings
-    val nextPrayerName = state.countdownState.nextPrayerName
-    val currentPrayerName = state.countdownState.currentPrayerName
-    val inIqamahOrPraying = state.countdownState.state != PrayerState.COUNTDOWN
-
-    val items = listOf(
-        PrayerRowItem("الفجر", timings.fajr, Icons.Default.WbTwilight, true),
-        PrayerRowItem("الشروق", timings.sunrise, Icons.Default.WbSunny, false),
-        PrayerRowItem("الظهر", timings.dhuhr, Icons.Default.LightMode, true),
-        PrayerRowItem("العصر", timings.asr, Icons.Default.Brightness6, true),
-        PrayerRowItem("المغرب", timings.maghrib, Icons.Default.NightsStay, true),
-        PrayerRowItem("العشاء", timings.isha, Icons.Default.Bedtime, true)
-    )
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = colors.surface.copy(alpha = 0.95f),
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        shadowElevation = 2.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "جدول الصلوات اليومية",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface
-                )
-                TextButton(
-                    onClick = onOpenSettings,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = null,
-                        tint = colors.secondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "ضبط الدقائق",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.secondary
-                    )
-                }
-            }
-
-            items.forEach { item ->
-                val isHighlighted = if (inIqamahOrPraying) {
-                    item.name == currentPrayerName
-                } else {
-                    item.name == nextPrayerName
-                }
-                val iqamahMins = iqamahDurations[item.name] ?: 15
-                val adjMins = adhanAdjustments[item.name] ?: 0
-                val iqamahTime12 = if (item.hasIqamah) {
-                    formatTime12HourArabic(addMinutesToTime24(item.time24, iqamahMins))
-                } else null
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (isHighlighted) colors.secondaryContainer else colors.surfaceContainerLow,
-                    border = BorderStroke(
-                        width = if (isHighlighted) 1.5.dp else 1.dp,
-                        color = if (isHighlighted) colors.secondary else colors.outlineVariant.copy(alpha = 0.7f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (isHighlighted) colors.secondary else colors.surfaceContainerHigh,
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = null,
-                                        tint = if (isHighlighted) colors.onSecondary else colors.secondary,
-                                        modifier = Modifier.size(20.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BoardActionCircle(
+                            bg = panelBg,
+                            border = boardTheme.accentGold,
+                            testTag = "prayer_gps_btn",
+                            onClick = {
+                                val hasFine = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                                ) == PackageManager.PERMISSION_GRANTED
+                                val hasCoarse = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.ACCESS_COARSE_LOCATION
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasFine || hasCoarse) fetchGpsLocation()
+                                else locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
                                     )
-                                }
+                                )
                             }
+                        ) {
+                            Icon(Icons.Default.MyLocation, contentDescription = "تحديد الموقع", tint = boardTheme.accentGold)
+                        }
 
-                            Column {
+                        BoardActionCircle(
+                            bg = panelBg,
+                            border = boardTheme.accentGold,
+                            testTag = "prayer_qibla_btn",
+                            onClick = { showQiblaDialog = true }
+                        ) {
+                            Icon(Icons.Default.Explore, contentDescription = "القبلة", tint = boardTheme.accentGold)
+                        }
+
+                        BoardActionCircle(
+                            bg = panelBg,
+                            border = boardTheme.accentGold,
+                            testTag = "prayer_theme_btn",
+                            onClick = { showThemeDialog = true }
+                        ) {
+                            Icon(Icons.Default.Palette, contentDescription = "ثيم اللوحة", tint = boardTheme.accentGold)
+                        }
+                    }
+                }
+            }
+
+            // Mosque Digital Clock & Hijri/Gregorian Hero Plaque
+            item {
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = panelBg,
+                    border = BorderStroke(1.5.dp, boardTheme.accentGold.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (schedule != null) {
+                            Text(
+                                text = "${schedule.weekdayArabic} • ${schedule.hijriFormatted}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = boardTheme.accentGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = schedule.gregorianFormatted,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = textSecondary
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = liveClockText,
+                                style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp),
+                                color = textPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = amPm,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = boardTheme.accentGold,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = boardTheme.accentGold.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, boardTheme.accentGold.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = "$countdownLabel : $countdownFormatted",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = textPrimary,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Mosque Board Schedule Table: الصلاة | الأذان | الإقامة
+            item {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = panelBg,
+                    border = BorderStroke(1.2.dp, boardTheme.accentGold.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        // Header Row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "الصلاة",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = boardTheme.accentGold,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1.2f)
+                            )
+                            Text(
+                                text = "الأذان",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = boardTheme.accentGold,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "الإقامة",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = boardTheme.accentGold,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1.1f)
+                            )
+                        }
+
+                        HorizontalDivider(color = boardTheme.accentGold.copy(alpha = 0.35f))
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        schedule?.prayers?.forEach { entry ->
+                            val isCurrent = entry.key == activeKey
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isCurrent) boardTheme.accentGold.copy(alpha = 0.24f) else rowBg,
+                                border = if (isCurrent) BorderStroke(1.5.dp, boardTheme.accentGold) else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clickable(enabled = entry.iqamahTime != null) {
+                                        editingIqamahPrayer = entry
+                                    }
+                                    .testTag("prayer_row_${entry.key}")
+                            ) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = item.name,
+                                        text = entry.arabicName,
                                         style = MaterialTheme.typography.titleMedium,
+                                        color = textPrimary,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isHighlighted) colors.secondary else colors.onSurface
+                                        modifier = Modifier.weight(1.2f)
                                     )
-                                    if (isHighlighted) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = colors.secondary
-                                        ) {
+                                    Text(
+                                        text = PrayerCalculator.formatTime12Ar(entry.adhanTime),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = textPrimary,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Row(
+                                        modifier = Modifier.weight(1.1f),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (entry.iqamahTime != null) {
                                             Text(
-                                                text = if (inIqamahOrPraying) "الآن" else "التالية",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colors.onSecondary,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                text = PrayerCalculator.formatTime12Ar(entry.iqamahTime),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = boardTheme.accentGold,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Icon(
+                                                imageVector = Icons.Default.Edit,
+                                                contentDescription = "تعديل الإقامة",
+                                                tint = textSecondary.copy(alpha = 0.7f),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "—",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = textSecondary
                                             )
                                         }
                                     }
-                                    if (adjMins != 0) {
-                                        Text(
-                                            text = if (adjMins > 0) "(+$adjMins د)" else "($adjMins د)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.onSurfaceVariant
-                                        )
-                                    }
-                                }
-
-                                if (iqamahTime12 != null) {
-                                    Text(
-                                        text = "الإقامة: $iqamahTime12 (+$iqamahMins د)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.onSurfaceVariant
-                                    )
-                                } else {
-                                    Text(
-                                        text = "وقت طلوع الشمس",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.onSurfaceVariant
-                                    )
                                 }
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = formatTime12HourArabic(item.time24),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isHighlighted) colors.secondary else colors.onSurface
+                            text = "انقر على أي صلاة لتعديل فارق الإقامة يدوياً • الطريقة: ${state.calculationMethod.arabicName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = textSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun SunnahNightTimesCard(
-    midnight: String,
-    lastThird: String
-) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = colors.surface.copy(alpha = 0.95f),
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        shadowElevation = 2.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.DarkMode,
-                    contentDescription = null,
-                    tint = colors.secondary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = "أوقات قيام الليل والسنن",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SunnahTimeTile(
-                    modifier = Modifier.weight(1f),
-                    title = "منتصف الليل",
-                    subtitle = "نهاية وقت العشاء الاختياري",
-                    timeStr = formatTime12HourArabic(midnight)
-                )
-                SunnahTimeTile(
-                    modifier = Modifier.weight(1f),
-                    title = "الثلث الأخير",
-                    subtitle = "وقت التهجد والنزول الإلهي",
-                    timeStr = formatTime12HourArabic(lastThird)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SunnahTimeTile(
-    modifier: Modifier = Modifier,
-    title: String,
-    subtitle: String,
-    timeStr: String
-) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, colors.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = colors.secondary,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = timeStr,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = colors.onSurface,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2
-            )
-        }
-    }
-}
-
-@Composable
-private fun QiblaCompassCard(
-    latitude: Double,
-    longitude: Double,
-    trueQiblaBearing: Double,
-    cityName: String
-) {
-    val context = LocalContext.current
-    val colors = MaterialTheme.colorScheme
-    val orientation by rememberCompassOrientation(
-        context = context,
-        latitude = latitude,
-        longitude = longitude
-    )
-
-    val relativeAngle = QiblaEngine.calculateRelativeQiblaDirection(
-        trueQiblaBearing = trueQiblaBearing,
-        trueDeviceHeading = orientation.trueHeading
-    )
-    val shortestDelta = ((relativeAngle + 540f) % 360f) - 180f
-    val isAligned = orientation.isSensorAvailable && abs(shortestDelta) <= 6f
-
-    // Continuous angle tracking to avoid 360->0 jump flicker
-    var cumulativeAngle by remember { mutableFloatStateOf(relativeAngle) }
-    LaunchedEffect(relativeAngle) {
-        var diff = relativeAngle - (cumulativeAngle % 360f)
-        if (diff > 180f) diff -= 360f
-        if (diff < -180f) diff += 360f
-        cumulativeAngle += diff
-    }
-    val animatedNeedle by animateFloatAsState(
-        targetValue = cumulativeAngle,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "qibla_needle_rotation"
-    )
-
-    val dialSurfaceColor = Color(0xFF0E2A2B)
-    val dialInnerColor = Color(0xFF091B1C)
-    val brassGold = Color(0xFFE7C26B)
-    val brassDeep = Color(0xFFB58A35)
-    val alignedEmerald = Color(0xFF2ED573)
-    val dialRingColor = if (isAligned) alignedEmerald else brassGold
-    val dialTickColor = brassGold
-    val dialNorthColor = Color(0xFFE85D5D)
-    val dialNeedleColor = if (isAligned) alignedEmerald else brassGold
-    val dialCenterColor = Color(0xFF0B1F20)
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = colors.surface.copy(alpha = 0.96f),
-        border = BorderStroke(
-            width = if (isAligned) 2.dp else 1.2.dp,
-            color = if (isAligned) alignedEmerald else brassGold.copy(alpha = 0.55f)
-        ),
-        shadowElevation = 4.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            // Adhan & Iqamah Audio Controls
+            item {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
-                        shape = CircleShape,
-                        color = brassGold.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, brassGold.copy(alpha = 0.45f)),
-                        modifier = Modifier.size(40.dp)
+                        onClick = {
+                            if (isAudioPlaying) {
+                                PrayerAudioPlayer.stop()
+                                isAudioPlaying = false
+                            } else {
+                                isAudioPlaying = true
+                                PrayerAudioPlayer.playAdhan(context) { isAudioPlaying = false }
+                            }
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        color = panelBg,
+                        border = BorderStroke(1.dp, boardTheme.accentGold.copy(alpha = 0.6f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .testTag("play_adhan_btn")
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Icon(
-                                imageVector = Icons.Default.Explore,
-                                contentDescription = null,
-                                tint = brassDeep,
-                                modifier = Modifier.size(22.dp)
+                                imageVector = if (isAudioPlaying) Icons.Default.Stop else Icons.Default.VolumeUp,
+                                contentDescription = "الأذان",
+                                tint = boardTheme.accentGold
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isAudioPlaying) "إيقاف الصوت" else "سماع الأذان",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = textPrimary
                             )
                         }
                     }
-                    Column {
-                        Text(
-                            text = "بوصلة القبلة الشريفة",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.onSurface
-                        )
-                        Text(
-                            text = "زاوية القبلة من $cityName: ${trueQiblaBearing.roundToInt()}°",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant
-                        )
+
+                    Surface(
+                        onClick = {
+                            isAudioPlaying = true
+                            PrayerAudioPlayer.playIqamah(context) { isAudioPlaying = false }
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        color = panelBg,
+                        border = BorderStroke(1.dp, boardTheme.accentGold.copy(alpha = 0.6f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .testTag("play_iqamah_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.VolumeUp,
+                                contentDescription = "الإقامة",
+                                tint = boardTheme.accentGold
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "سماع الإقامة",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = textPrimary
+                            )
+                        }
                     }
                 }
+            }
+        }
+    }
 
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isAligned) alignedEmerald.copy(alpha = 0.18f) else brassGold.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, if (isAligned) alignedEmerald else brassGold.copy(alpha = 0.5f))
-                ) {
+    // Edit Iqamah Offset Dialog
+    editingIqamahPrayer?.let { prayer ->
+        var minutes by remember(prayer.key) { mutableStateOf(prayer.iqamahOffsetMinutes.toFloat()) }
+        AlertDialog(
+            onDismissRequest = { editingIqamahPrayer = null },
+            title = { Text("تعديل وقت إقامة ${prayer.arabicName}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "${trueQiblaBearing.roundToInt()}°",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isAligned) Color(0xFF0E6E3B) else brassDeep,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        text = "الفارق بعد الأذان: ${minutes.toInt()} دقيقة",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Slider(
+                        value = minutes,
+                        onValueChange = { minutes = it },
+                        valueRange = 5f..45f,
+                        steps = 39
                     )
                 }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onUpdateIqamahOffset(prayer.key, minutes.toInt())
+                    editingIqamahPrayer = null
+                }) { Text("حفظ") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingIqamahPrayer = null }) { Text("إلغاء") }
             }
+        )
+    }
 
-            // Luxury Brass & Emerald Islamic Qibla Compass Dial
-            Box(
-                modifier = Modifier.size(222.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val outerRadius = size.minDimension / 2f - 4.dp.toPx()
-                    val radius = outerRadius - 8.dp.toPx()
-
-                    // Soft emerald alignment halo
-                    if (isAligned) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(alignedEmerald.copy(alpha = 0.34f), Color.Transparent),
-                                center = center,
-                                radius = outerRadius + 4.dp.toPx()
-                            ),
-                            radius = outerRadius + 4.dp.toPx(),
-                            center = center
+    // Mosque Theme Picker Dialog (Auto by prayer time OR manual)
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            title = { Text("خلفية لوحة مواقيت الصلاة") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        onClick = {
+                            onSetMosqueThemeMode("auto")
+                            showThemeDialog = false
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (state.mosqueThemeMode == "auto") MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "تلقائي حسب وقت الصلاة (موصى به)",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(14.dp)
                         )
                     }
-
-                    // Ornate Metallic Brass Bezel
-                    drawCircle(
-                        brush = Brush.linearGradient(
-                            colors = listOf(brassGold, brassDeep, brassGold, Color(0xFF9C7225)),
-                            start = Offset(0f, 0f),
-                            end = Offset(size.width, size.height)
-                        ),
-                        radius = outerRadius,
-                        center = center
-                    )
-
-                    // Deep Emerald Dial Face
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(dialSurfaceColor, dialInnerColor),
-                            center = center,
-                            radius = radius
-                        ),
-                        radius = radius,
-                        center = center
-                    )
-
-                    // Subtle 8-point Islamic Star Compass Rose inside the dial
-                    val starRadius = radius * 0.52f
-                    val innerStar = radius * 0.24f
-                    val starPath = Path()
-                    for (i in 0 until 16) {
-                        val r = if (i % 2 == 0) starRadius else innerStar
-                        val angle = (i * 22.5 - 90.0) * PI / 180.0
-                        val px = center.x + (r * cos(angle)).toFloat()
-                        val py = center.y + (r * sin(angle)).toFloat()
-                        if (i == 0) starPath.moveTo(px, py) else starPath.lineTo(px, py)
-                    }
-                    starPath.close()
-                    drawPath(
-                        path = starPath,
-                        color = brassGold.copy(alpha = 0.14f)
-                    )
-                    drawPath(
-                        path = starPath,
-                        color = brassGold.copy(alpha = 0.28f),
-                        style = Stroke(width = 1.dp.toPx())
-                    )
-
-                    // Inner accent ring
-                    drawCircle(
-                        color = dialRingColor.copy(alpha = 0.7f),
-                        radius = radius - 3.dp.toPx(),
-                        center = center,
-                        style = Stroke(width = 1.6.dp.toPx())
-                    )
-
-                    // Degree ticks (every 10 degrees)
-                    for (deg in 0 until 360 step 10) {
-                        val rad = (deg - 90) * PI / 180.0
-                        val isCardinal = deg % 90 == 0
-                        val isMajor = deg % 30 == 0
-                        val tickLen = when {
-                            isCardinal -> 12.dp.toPx()
-                            isMajor -> 8.dp.toPx()
-                            else -> 4.5.dp.toPx()
-                        }
-                        val start = Offset(
-                            x = center.x + ((radius - 5.dp.toPx() - tickLen) * cos(rad)).toFloat(),
-                            y = center.y + ((radius - 5.dp.toPx() - tickLen) * sin(rad)).toFloat()
-                        )
-                        val end = Offset(
-                            x = center.x + ((radius - 5.dp.toPx()) * cos(rad)).toFloat(),
-                            y = center.y + ((radius - 5.dp.toPx()) * sin(rad)).toFloat()
-                        )
-                        drawLine(
-                            color = when {
-                                deg == 0 -> dialNorthColor
-                                isCardinal -> brassGold
-                                isMajor -> dialTickColor.copy(alpha = 0.65f)
-                                else -> dialTickColor.copy(alpha = 0.30f)
+                    MosqueBoardTheme.entries.forEach { t ->
+                        Surface(
+                            onClick = {
+                                onSetMosqueThemeMode(t.id)
+                                showThemeDialog = false
                             },
-                            start = start,
-                            end = end,
-                            strokeWidth = if (isCardinal) 2.5.dp.toPx() else 1.2.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    }
-
-                    // Rotating Qibla Pointer with Golden Kaaba Emblem at Tip
-                    rotate(degrees = animatedNeedle, pivot = center) {
-                        val tipY = center.y - radius + 24.dp.toPx()
-                        val arrowPath = Path().apply {
-                            moveTo(center.x, tipY)
-                            lineTo(center.x - 10.dp.toPx(), center.y + 8.dp.toPx())
-                            lineTo(center.x, center.y - 3.dp.toPx())
-                            lineTo(center.x + 10.dp.toPx(), center.y + 8.dp.toPx())
-                            close()
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (state.mosqueThemeMode == t.id) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = t.arabicName,
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(14.dp)
+                            )
                         }
-                        drawPath(path = arrowPath, color = dialNeedleColor)
-
-                        // Golden Kaaba icon square right above pointer tip
-                        val kaabaSize = 14.dp.toPx()
-                        val kaabaTopLeft = Offset(center.x - kaabaSize / 2f, tipY - kaabaSize - 2.dp.toPx())
-                        drawRect(
-                            color = Color(0xFF141414),
-                            topLeft = kaabaTopLeft,
-                            size = androidx.compose.ui.geometry.Size(kaabaSize, kaabaSize)
-                        )
-                        drawRect(
-                            color = brassGold,
-                            topLeft = kaabaTopLeft,
-                            size = androidx.compose.ui.geometry.Size(kaabaSize, kaabaSize),
-                            style = Stroke(width = 1.6.dp.toPx())
-                        )
-                        // Kiswah gold band
-                        drawLine(
-                            color = brassGold,
-                            start = Offset(kaabaTopLeft.x + 1.5.dp.toPx(), kaabaTopLeft.y + kaabaSize * 0.32f),
-                            end = Offset(kaabaTopLeft.x + kaabaSize - 1.5.dp.toPx(), kaabaTopLeft.y + kaabaSize * 0.32f),
-                            strokeWidth = 2.dp.toPx()
-                        )
                     }
-
-                    // Center brass medallion
-                    drawCircle(color = dialNeedleColor, radius = 10.dp.toPx(), center = center)
-                    drawCircle(color = dialCenterColor, radius = 4.5.dp.toPx(), center = center)
                 }
-
-                // Arabic Cardinal Labels (ش / ج / ق / غ)
-                Text(
-                    text = "ش",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = dialNorthColor,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 24.dp)
-                )
-                Text(
-                    text = "ج",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = brassGold.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp)
-                )
-                Text(
-                    text = "ق",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = brassGold.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 24.dp)
-                )
-                Text(
-                    text = "غ",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = brassGold.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 24.dp)
-                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeDialog = false }) { Text("إغلاق") }
             }
+        )
+    }
 
-            // Alignment or Sensor Hint Banner
-            val statusMessage = when {
-                !orientation.isSensorAvailable ->
-                    "مستشعر البوصلة غير متوفر على هذا الجهاز؛ زاوية القبلة الصحيحة هي ${trueQiblaBearing.roundToInt()}° من الشمال."
-                isAligned ->
-                    "أنت الآن متجه بدقة نحو القبلة الشريفة ✓"
-                orientation.quality == CompassQuality.LOW || orientation.quality == CompassQuality.UNRELIABLE ->
-                    "يرجى تحريك الهاتف بشكل رقم 8 لمعايرة البوصلة المغناطيسية"
-                shortestDelta > 0 ->
-                    "أدر الهاتف نحو اليمين بمقدار ${abs(shortestDelta).roundToInt()}°"
-                else ->
-                    "أدر الهاتف نحو اليسار بمقدار ${abs(shortestDelta).roundToInt()}°"
+    // City Picker Dialog
+    if (showCityDialog) {
+        AlertDialog(
+            onDismissRequest = { showCityDialog = false },
+            title = { Text("اختر المدينة") },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.height(360.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(ARAB_CITIES, key = { it.nameAr }) { city ->
+                        Surface(
+                            onClick = {
+                                onSelectCity(city)
+                                showCityDialog = false
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (city.nameAr == state.cityName) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(city.nameAr, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    city.countryAr,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCityDialog = false }) { Text("إغلاق") }
             }
+        )
+    }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                color = if (isAligned) colors.tertiaryContainer else colors.surfaceContainerLow
-            ) {
-                Text(
-                    text = statusMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = if (isAligned) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isAligned) colors.onTertiaryContainer else colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                )
-            }
+    // Live Qibla Compass Dialog
+    if (showQiblaDialog && schedule != null) {
+        QiblaCompassDialog(
+            qiblaBearing = schedule.qiblaBearingDegrees,
+            cityName = state.cityName,
+            onDismiss = { showQiblaDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun BoardActionCircle(
+    bg: Color,
+    border: Color,
+    testTag: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = bg,
+        border = BorderStroke(1.dp, border.copy(alpha = 0.6f)),
+        modifier = Modifier
+            .size(48.dp)
+            .testTag(testTag)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            content()
         }
     }
 }
 
 @Composable
-private fun QuickAudioPreviewCard(
-    isAdhanPlaying: Boolean,
-    isIqamahPlaying: Boolean,
-    onPlayAdhan: () -> Unit,
-    onPlayIqamah: () -> Unit,
-    onStop: () -> Unit
+private fun QiblaCompassDialog(
+    qiblaBearing: Double,
+    cityName: String,
+    onDismiss: () -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.surface.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, colors.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (isAdhanPlaying) {
-                Button(
-                    onClick = onStop,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("prayer_stop_adhan_btn"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.error,
-                        contentColor = colors.onError
-                    )
-                ) {
-                    Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("إيقاف الأذان", fontWeight = FontWeight.Bold)
-                }
-            } else {
-                OutlinedButton(
-                    onClick = onPlayAdhan,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("prayer_preview_adhan_btn"),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.2.dp, colors.secondary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.secondary)
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("تجربة الأذان", fontWeight = FontWeight.Bold)
-                }
-            }
+    val azimuth by rememberCompassAzimuth()
+    val needleAngle = (qiblaBearing.toFloat() - azimuth + 360f) % 360f
 
-            if (isIqamahPlaying) {
-                Button(
-                    onClick = onStop,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("prayer_stop_iqamah_btn"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.error,
-                        contentColor = colors.onError
-                    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("اتجاه القبلة • $cityName") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(220.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("إيقاف الإقامة", fontWeight = FontWeight.Bold)
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val r = size.minDimension / 2f - 10f
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        drawCircle(
+                            color = AntiqueGold.copy(alpha = 0.25f),
+                            radius = r,
+                            center = c,
+                            style = Stroke(width = 6f)
+                        )
+                        rotate(degrees = needleAngle, pivot = c) {
+                            drawLine(
+                                color = AntiqueGold,
+                                start = c,
+                                end = Offset(c.x, c.y - r * 0.82f),
+                                strokeWidth = 10f,
+                                cap = StrokeCap.Round
+                            )
+                            drawCircle(
+                                color = Color(0xFF147A5E),
+                                radius = 16f,
+                                center = Offset(c.x, c.y - r * 0.82f)
+                            )
+                        }
+                        drawCircle(color = AntiqueGold, radius = 10f, center = c)
+                    }
                 }
-            } else {
-                OutlinedButton(
-                    onClick = onPlayIqamah,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("prayer_preview_iqamah_btn"),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.2.dp, colors.tertiary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.tertiary)
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("تجربة الإقامة", fontWeight = FontWeight.Bold)
-                }
+                Text(
+                    text = "زاوية القبلة: ${qiblaBearing.toInt()}° من الشمال",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text("تم") }
         }
-    }
-}
-
-private fun formatTime12HourArabic(time24: String): String {
-    val clean = time24.replace("٠", "0").replace("١", "1")
-        .replace("٢", "2").replace("٣", "3").replace("٤", "4")
-        .replace("٥", "5").replace("٦", "6").replace("٧", "7")
-        .replace("٨", "8").replace("٩", "9").trim()
-    val parts = clean.split(":")
-    val hour24 = parts.getOrNull(0)?.toIntOrNull() ?: return time24
-    val minute = parts.getOrNull(1)?.substringBefore(" ")?.toIntOrNull() ?: return time24
-    val isPm = hour24 >= 12
-    val hour12 = when {
-        hour24 == 0 -> 12
-        hour24 > 12 -> hour24 - 12
-        else -> hour24
-    }
-    val period = if (isPm) "م" else "ص"
-    return String.format(Locale.US, "%d:%02d %s", hour12, minute, period)
-}
-
-private fun addMinutesToTime24(time24: String, minutesToAdd: Int): String {
-    val clean = time24.replace("٠", "0").replace("١", "1")
-        .replace("٢", "2").replace("٣", "3").replace("٤", "4")
-        .replace("٥", "5").replace("٦", "6").replace("٧", "7")
-        .replace("٨", "8").replace("٩", "9").trim()
-    val parts = clean.split(":")
-    val h = parts.getOrNull(0)?.toIntOrNull() ?: return time24
-    val m = parts.getOrNull(1)?.substringBefore(" ")?.toIntOrNull() ?: return time24
-    val total = (h * 60 + m + minutesToAdd + 1440) % 1440
-    return String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
+    )
 }
